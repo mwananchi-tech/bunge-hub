@@ -7,9 +7,12 @@ export type SearchResult = {
   subtitle: string;
   urlPath: string;
   score: number;
+  /** How many results of this type matched in total (the list itself is capped). */
+  total: number;
 };
 
-export async function search(query: string, limit = 20): Promise<SearchResult[]> {
+/** Up to `perType` results for each type, so a busy type (topics) can't crowd out the others. */
+export async function search(query: string, perType = 20): Promise<SearchResult[]> {
   if (query.trim().length < 2) return [];
   // Three branches unified by UNION ALL, each using a different matching strategy:
   // - Members: pg_trgm word_similarity for fuzzy name/constituency matching. The %>>
@@ -65,8 +68,14 @@ export async function search(query: string, limit = 20): Promise<SearchResult[]>
         AND (to_tsvector('english', t.title) @@ websearch_to_tsquery('english', ${query})
          OR t.title ILIKE ${"%" + query + "%"})
     )
-    SELECT * FROM results
+    SELECT type, id, title, subtitle, url_path, score, total
+    FROM (
+      SELECT r.*,
+             row_number() OVER (PARTITION BY r.type ORDER BY r.score DESC) AS rank,
+             count(*) OVER (PARTITION BY r.type)::int                      AS total
+      FROM results r
+    ) ranked
+    WHERE rank <= ${perType}
     ORDER BY score DESC
-    LIMIT ${limit}
   `;
 }
