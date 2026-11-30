@@ -15,12 +15,6 @@ const TYPE_LABELS: Record<ResultType, string> = {
   topic: "Topics",
 };
 
-const TYPE_COLORS: Record<ResultType, string> = {
-  member: "#2D6A4F",
-  bill: "#C8A45F",
-  topic: "#78716C",
-};
-
 /** Under "All", each group shows this many, then "Show all" opens its tab. */
 const ALL_PREVIEW = 3;
 
@@ -236,15 +230,6 @@ export function CommandPalette({ open, onClose }: Props) {
                         onClose();
                       }}
                     >
-                      <span
-                        className="shrink-0 text-xs px-1.5 py-0.5 rounded font-medium"
-                        style={{
-                          backgroundColor: TYPE_COLORS[item.type] + "18",
-                          color: TYPE_COLORS[item.type],
-                        }}
-                      >
-                        {item.type}
-                      </span>
                       <span className="flex-1 min-w-0">
                         <span className="block truncate text-sm">{item.title}</span>
                         <span
