@@ -5,6 +5,7 @@ import { FilterButton, FilterPanel } from "~/components/FilterPanel";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { PageToolbar } from "~/components/PageToolbar";
 import { Pagination } from "~/components/Pagination";
+import { ParliamentInfo } from "~/components/ParliamentInfo";
 import { formatMemberName } from "~/lib/member-name";
 import { fromParam } from "~/lib/navigation";
 import {
@@ -90,7 +91,10 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
   return (
     <div className="page-frame py-12">
       <div className="mb-8">
-        <h1 className="font-serif text-3xl mb-1">Members</h1>
+        <div className="mb-1 flex items-center gap-1">
+          <h1 className="font-serif text-3xl">Members</h1>
+          <ParliamentInfo topic="members" />
+        </div>
         <p className="text-sm" style={{ color: "var(--color-muted)" }}>
           13th Parliament · 2022 to present ·{" "}
           <span>

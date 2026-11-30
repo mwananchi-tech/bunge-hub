@@ -2,6 +2,7 @@ import { Link } from "react-router";
 
 import { PageToolbar } from "~/components/PageToolbar";
 import { Pagination } from "~/components/Pagination";
+import { ParliamentInfo } from "~/components/ParliamentInfo";
 import { fromParam } from "~/lib/navigation";
 import { type BillSort, countBills, listBills } from "~/lib/queries/bills.server";
 
@@ -67,7 +68,10 @@ export default function BillsIndex({ loaderData }: Route.ComponentProps) {
   return (
     <div className="page-frame py-12">
       <div className="mb-8">
-        <h1 className="font-serif text-3xl mb-1">Bills</h1>
+        <div className="mb-1 flex items-center gap-1">
+          <h1 className="font-serif text-3xl">Bills</h1>
+          <ParliamentInfo topic="bills" />
+        </div>
         <p className="text-sm" style={{ color: "var(--color-muted)" }}>
           Legislative tracker · 13th Parliament
         </p>

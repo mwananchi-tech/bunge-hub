@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { FilterButton, FilterPanel } from "~/components/FilterPanel";
 import { PageToolbar } from "~/components/PageToolbar";
 import { Pagination } from "~/components/Pagination";
+import { ParliamentInfo } from "~/components/ParliamentInfo";
 import { fromParam } from "~/lib/navigation";
 import { countTopics, listTopics } from "~/lib/queries/topics.server";
 
@@ -58,7 +59,10 @@ export default function TopicsIndex({ loaderData }: Route.ComponentProps) {
   return (
     <div className="page-frame py-12">
       <div className="mb-8">
-        <h1 className="font-serif text-3xl mb-1">Topics</h1>
+        <div className="mb-1 flex items-center gap-1">
+          <h1 className="font-serif text-3xl">Topics</h1>
+          <ParliamentInfo topic="topics" />
+        </div>
         <p className="text-sm" style={{ color: "var(--color-muted)" }}>
           Questions, statements, and hearings · 13th Parliament
         </p>
