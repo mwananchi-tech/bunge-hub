@@ -172,3 +172,24 @@ export async function getSpeakerMembers(sittingId: string) {
     })
   );
 }
+
+/** Per-section video timestamps for a sitting's archived stream: the
+ *  alignment of the official transcript's section boundaries against the
+ *  stream's caption timeline, keyed by (sectionType, subsectionTitle) for
+ *  rendering as tap-to-seek chips on section headers. */
+export async function getSittingSectionTimestamps(sittingId: string) {
+  const rows = await db`
+    SELECT section_type, subsection_title, start_ms
+    FROM sitting_section_timestamps
+    WHERE sitting_id = ${sittingId}
+    ORDER BY start_ms
+  `;
+  const sectionMap = new Map<string, number>();
+  for (const row of rows) {
+    const key = row.subsectionTitle
+      ? `${row.sectionType}::${row.subsectionTitle}`
+      : row.sectionType;
+    sectionMap.set(key, row.startMs);
+  }
+  return sectionMap;
+}
