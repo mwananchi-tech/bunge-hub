@@ -74,7 +74,7 @@ Tokens are CSS custom properties on `@theme static` in `app.css`, so every colou
 
 ### Copy and voice
 
-Short, direct, human. Kenya-first framing for a Kenyan audience ("MPs", "Senate", "National Assembly"). No marketing tone, no filler, no em dashes in user-facing copy. Buttons say what they do ("Jump to 2:14:31", "Download PDF"); empty states are honest ("No video yet.").
+Short, direct, human. Kenya-first framing for a Kenyan audience ("MPs", "Senate", "National Assembly"). No marketing tone, no filler. Buttons say what they do ("Jump to 2:14:31", "Download PDF"); empty states are honest ("No video yet.").
 
 ## Data conventions
 
@@ -86,8 +86,8 @@ Short, direct, human. Kenya-first framing for a Kenyan audience ("MPs", "Senate"
 
 - Conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`); merged PRs append the number. Work lands through PRs into `main` (squash-merged).
 - Before pushing: `npm run lint`, `npm run format`, `npm run build` (with the placeholder `DATABASE_URL` CI uses). All three must pass; CI runs exactly these.
+- PR and issue text is plain technical writing for the whole team: state what changed and why in direct sentences, skip marketing tone and filler phrases, and prefer bullets for lists of changes or options. Keep the first paragraph a summary a reviewer can act on.
 - Never edit `app/types/generated/` by hand; run `make sync-types` and commit the diff. When odnelazm struct changes land, this repo needs a follow-up sync PR.
-- PR text written on Collins' behalf follows his voice rules: start with `Hi [Name],`, no em dashes, no corporate filler, sign off `Best,` or `Best regards,`.
 
 ## Working with the sibling repo
 
