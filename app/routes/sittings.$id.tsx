@@ -19,10 +19,13 @@ import {
   type Contributor,
   type SpeakerMap,
   type TopicTime,
-  type TranscriptNode,
   analyseSitting,
 } from "~/lib/sitting-stats";
 import { resolveSourceUrl, sourceHost } from "~/lib/source-urls";
+import type { Contribution } from "~/types/generated/Contribution";
+import type { HansardSection } from "~/types/generated/HansardSection";
+import type { HansardSitting } from "~/types/generated/HansardSitting";
+import type { HansardSubsection } from "~/types/generated/HansardSubsection";
 
 import type { Route } from "./+types/sittings.$id";
 
@@ -84,8 +87,8 @@ export function meta({ data }: Route.MetaArgs) {
 
 export default function SittingDetail({ loaderData }: Route.ComponentProps) {
   const { sitting: s, speakerMap, previews, sectionTimestamps, startSeconds } = loaderData;
-  const transcript = s.rawJson as any;
-  const sections: TranscriptNode[] = transcript?.sections ?? [];
+  const transcript = s.rawJson as HansardSitting | null;
+  const sections: HansardSitting["sections"] = transcript?.sections ?? [];
   const stats = analyseSitting(sections, speakerMap as SpeakerMap);
   const summary = s.generatedSummary ?? s.summary;
 
@@ -249,7 +252,7 @@ export default function SittingDetail({ loaderData }: Route.ComponentProps) {
           Full transcript
         </div>
         <div className="space-y-10">
-          {sections.map((section: any, si: number) => (
+          {sections.map((section, si: number) => (
             <SectionBlock key={si} section={section} speakerMap={speakerMap} video={videoContext} />
           ))}
         </div>
@@ -552,8 +555,8 @@ function SectionBlock({
   speakerMap,
   video,
 }: {
-  section: any;
-  speakerMap: Record<string, any>;
+  section: HansardSection;
+  speakerMap: SpeakerMap;
   video: VideoContext;
 }) {
   const [open, setOpen] = useState(true);
@@ -634,8 +637,8 @@ function SubsectionBlock({
   video,
   sectionType,
 }: {
-  subsection: any;
-  speakerMap: Record<string, any>;
+  subsection: HansardSubsection;
+  speakerMap: SpeakerMap;
   video: VideoContext;
   sectionType: string;
 }) {
@@ -708,14 +711,14 @@ function ContributionList({
 }) {
   return (
     <div className="space-y-5">
-      {contributions.map((c: any, ci: number) => (
+      {contributions.map((c, ci: number) => (
         <Contribution key={ci} c={c} speakerMap={speakerMap} />
       ))}
     </div>
   );
 }
 
-function Contribution({ c, speakerMap }: { c: any; speakerMap: Record<string, any> }) {
+function Contribution({ c, speakerMap }: { c: Contribution; speakerMap: SpeakerMap }) {
   const [expanded, setExpanded] = useState(false);
   const member =
     (c.speakerUrl ? speakerMap[`url:${c.speakerUrl}`] : null) ??

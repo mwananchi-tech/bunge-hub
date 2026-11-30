@@ -1,19 +1,10 @@
 /* Numbers for the "Sitting at a glance" section, worked out from the transcript
    (sittings.raw_json) and the speaker-to-member map. No extra queries. */
-
-export type TranscriptContribution = {
-  content?: string | null;
-  speakerName?: string | null;
-  speakerUrl?: string | null;
-  speakerRole?: string | null;
-};
-
-export type TranscriptNode = {
-  title?: string | null;
-  sectionType?: string | null;
-  contributions?: TranscriptContribution[] | null;
-  subsections?: TranscriptNode[] | null;
-};
+/* The transcript types are generated from the odnelazm Rust structs by
+   `make sync-types` in that repo; the database stores snake_case and the
+   postgres.js camel transform delivers this shape. Never edit them here. */
+import type { Contribution } from "~/types/generated/Contribution";
+import type { HansardSection } from "~/types/generated/HansardSection";
 
 export type SpeakerMember = {
   id: string;
@@ -70,7 +61,7 @@ export function anchorFor(title: string): string {
     .replace(/^-|-$/g, "");
 }
 
-function memberFor(c: TranscriptContribution, speakerMap: SpeakerMap): SpeakerMember | undefined {
+function memberFor(c: Contribution, speakerMap: SpeakerMap): SpeakerMember | undefined {
   return (
     (c.speakerUrl ? speakerMap[`url:${c.speakerUrl}`] : undefined) ??
     speakerMap[`name:${c.speakerName}`]
@@ -86,7 +77,7 @@ function addTurn(map: Map<string, Contributor>, member: SpeakerMember, words: nu
 
 const byWords = (a: { words: number }, b: { words: number }) => b.words - a.words;
 
-export function analyseSitting(sections: TranscriptNode[], speakerMap: SpeakerMap) {
+export function analyseSitting(sections: HansardSection[], speakerMap: SpeakerMap) {
   const participants = new Map<string, Contributor>();
   const chairs = new Map<string, ChairPerson>();
   const topics: TopicTime[] = [];
@@ -94,7 +85,7 @@ export function analyseSitting(sections: TranscriptNode[], speakerMap: SpeakerMa
   let words = 0;
 
   // Counts one block of contributions; returns its debate words and MPs (chair left out)
-  const count = (list: TranscriptContribution[]) => {
+  const count = (list: Contribution[]) => {
     let blockWords = 0;
     const blockMps = new Set<string>();
     for (const c of list) {
