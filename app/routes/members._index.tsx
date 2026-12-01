@@ -238,7 +238,9 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
                 <MemberAvatar
                   name={displayName}
                   src={m.photoUrl}
-                  className="w-11 h-11 rounded-full object-cover shrink-0"
+                  className={`w-11 h-11 rounded-full object-cover shrink-0${
+                    m.standingEnd === "deceased" ? " grayscale" : ""
+                  }`}
                   style={{ border: "1px solid var(--color-border)" }}
                   fallbackStyle={{ fontSize: "1.1rem" }}
                 />
@@ -246,6 +248,9 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-medium text-sm truncate">{displayName}</span>
                     {speakerBadge(m.role, m.constituency)}
+                    {m.standingEnd && (
+                      <Badge label={m.standingEnd === "deceased" ? "Deceased" : "Former"} muted />
+                    )}
                   </div>
                   <div className="text-xs mt-0.5 flex items-center justify-between gap-2">
                     <span className="truncate" style={{ color: "var(--color-muted)" }}>
@@ -306,11 +311,16 @@ function MapIcon() {
   );
 }
 
-function Badge({ label }: { label: string }) {
+function Badge({ label, muted = false }: { label: string; muted?: boolean }) {
   return (
     <span
       className="shrink-0 px-1.5 py-0.5 rounded font-medium"
-      style={{ backgroundColor: "var(--color-accent)", color: "white", fontSize: "10px" }}
+      style={{
+        backgroundColor: muted ? "var(--color-surface)" : "var(--color-accent)",
+        color: muted ? "var(--color-muted)" : "white",
+        border: muted ? "1px solid var(--color-border)" : "none",
+        fontSize: "10px",
+      }}
     >
       {label}
     </span>

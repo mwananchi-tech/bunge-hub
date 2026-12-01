@@ -111,7 +111,7 @@ export async function listMembers({
   // because each bill adds rows to the aggregate.
   return db`
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
-           m.role, m.speeches_total, m.bills_total,
+           m.role, m.speeches_total, m.bills_total, m.standing_end,
            coalesce(sum(ss.speech_count), 0)::int                     AS total_speeches,
            (SELECT count(*) FROM bills b WHERE b.sponsor_id = m.id)::int AS bills_sponsored
     FROM members m
@@ -133,6 +133,7 @@ export async function getMemberById(id: string) {
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
            m.biography, m.positions, m.committees,
            m.speeches_total, m.bills_total, m.speeches_last_year,
+           m.status, m.standing_end, m.standing_ended_on, m.standing_source_url,
            source.source_url, source.base_url AS source_base_url
     FROM members m
     LEFT JOIN LATERAL (
@@ -288,17 +289,23 @@ export type MapMember = {
    *  Speaker. The map groups county members client-side; nominated ones are
    *  listed behind the Nominated toggle. */
   county: string | null;
+  /** Set once service has ended: deceased, resigned, recalled, or
+   *  term_ended. The map only shows members still serving, since a county
+   *  with a by-election replacement would otherwise show two MPs. */
+  standingEnd: string | null;
   billsCount: number;
   topicsCount: number;
 };
 
-/** All members of the current parliament; the members map groups these
- *  client-side. bills_count and topics_count mirror getMemberBillCount /
- *  getMemberTopicCount so the map's numbers match member profiles. */
+/** All serving members of the current parliament; the members map groups
+ *  these client-side. Members whose service ended are excluded so county
+ *  counts reflect who represents the seat now. bills_count and
+ *  topics_count mirror getMemberBillCount / getMemberTopicCount so the
+ *  map's numbers match member profiles. */
 export async function listMembersWithCounty() {
   return db<MapMember[]>`
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.role,
-           m.constituency, m.county,
+           m.constituency, m.county, m.standing_end,
            (SELECT count(DISTINCT b.id)
               FROM bill_mention_speakers bms
               JOIN bill_mentions bm ON bm.id = bms.bill_mention_id
@@ -316,6 +323,7 @@ export async function listMembersWithCounty() {
                AND t.active)::int AS topics_count
     FROM members m
     WHERE m.parliament = '13th-parliament'
+      AND m.standing_end IS NULL
     ORDER BY m.name
   `;
 }
