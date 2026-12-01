@@ -101,7 +101,7 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
 
       <PageToolbar
         q={q}
-        searchPlaceholder="Search by name, party or constituency…"
+        searchPlaceholder="Search by name, party, constituency or county…"
         hiddenParams={{
           ...(house ? { house } : {}),
           ...(memberType ? { type: memberType } : {}),
