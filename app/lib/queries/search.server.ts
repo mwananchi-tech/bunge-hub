@@ -12,8 +12,8 @@ export type SearchResult = {
 export async function search(query: string, limit = 20): Promise<SearchResult[]> {
   if (query.trim().length < 2) return [];
   // Three branches unified by UNION ALL, each using a different matching strategy:
-  // - Members: pg_trgm word_similarity for fuzzy name/constituency matching. The %>>
-  //   operator (word similarity threshold) drives the WHERE clause; greatest() across
+  // - Members: pg_trgm word_similarity for fuzzy name/constituency/county matching. The
+  //   %>> operator (word similarity threshold) drives the WHERE clause; greatest() across
   //   all similarity variants produces a comparable score.
   // - Bills: full-text search via websearch_to_tsquery with ILIKE fallback for short
   //   queries that don't produce valid tsquery tokens. ts_rank scores the results.
@@ -31,12 +31,15 @@ export async function search(query: string, limit = 20): Promise<SearchResult[]>
                word_similarity(${query}, m.name),
                similarity(${query}, m.name),
                word_similarity(${query}, coalesce(m.constituency, '')),
-               similarity(${query}, coalesce(m.constituency, ''))
+               similarity(${query}, coalesce(m.constituency, '')),
+               word_similarity(${query}, coalesce(m.county, '')),
+               similarity(${query}, coalesce(m.county, ''))
              )::float AS score
       FROM members m
       WHERE m.name %>> ${query}
          OR m.name ILIKE ${"%" + query + "%"}
          OR m.constituency ILIKE ${"%" + query + "%"}
+         OR m.county ILIKE ${"%" + query + "%"}
 
       UNION ALL
 

@@ -187,6 +187,12 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
                 <span style={{ color: "var(--color-muted)" }}>{m.constituency}</span>
               </>
             )}
+            {m.county && !(m.constituency ?? "").toLowerCase().includes(m.county.toLowerCase()) && (
+              <>
+                <span style={{ color: "var(--color-border)" }}>·</span>
+                <span style={{ color: "var(--color-muted)" }}>{m.county} County</span>
+              </>
+            )}
           </div>
           {primaryPosition && (
             <p className="text-sm mb-3" style={{ color: "var(--color-muted)" }}>

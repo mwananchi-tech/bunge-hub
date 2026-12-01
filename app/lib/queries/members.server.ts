@@ -31,7 +31,7 @@ export async function countMembers({
 }: { house?: string; q?: string; committee?: string; memberType?: MemberType } = {}) {
   const houseFilter = house ? db`AND m.house = ${house}` : db``;
   const searchFilter = q
-    ? db`AND (m.name ILIKE ${"%" + q + "%"} OR m.party ILIKE ${"%" + q + "%"} OR m.constituency ILIKE ${"%" + q + "%"})`
+    ? db`AND (m.name ILIKE ${"%" + q + "%"} OR m.party ILIKE ${"%" + q + "%"} OR m.constituency ILIKE ${"%" + q + "%"} OR m.county ILIKE ${"%" + q + "%"})`
     : db``;
   const committeeFilter = committee
     ? db`AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(m.committees) AS c WHERE normalize_committee(c) = ${committee})`
@@ -84,7 +84,8 @@ export async function listMembers({
     AND (
       m.name         ILIKE ${"%" + q + "%"} OR
       m.party        ILIKE ${"%" + q + "%"} OR
-      m.constituency ILIKE ${"%" + q + "%"}
+      m.constituency ILIKE ${"%" + q + "%"} OR
+      m.county       ILIKE ${"%" + q + "%"}
     )
   `
     : db``;
@@ -109,7 +110,7 @@ export async function listMembers({
   // multiplying sitting_speakers rows. Joining bills directly inflates speech counts
   // because each bill adds rows to the aggregate.
   return db`
-    SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency,
+    SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
            m.role, m.speeches_total, m.bills_total,
            coalesce(sum(ss.speech_count), 0)::int                     AS total_speeches,
            (SELECT count(*) FROM bills b WHERE b.sponsor_id = m.id)::int AS bills_sponsored
@@ -129,7 +130,7 @@ export async function listMembers({
 
 export async function getMemberById(id: string) {
   const [m] = await db`
-    SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency,
+    SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
            m.biography, m.positions, m.committees,
            m.speeches_total, m.bills_total, m.speeches_last_year,
            source.source_url, source.base_url AS source_base_url
