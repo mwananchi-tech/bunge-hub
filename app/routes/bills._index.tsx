@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 
-import { PageToolbar } from "~/components/PageToolbar";
 import { Pagination } from "~/components/Pagination";
+import { ParliamentInfo } from "~/components/ParliamentInfo";
 import { fromParam } from "~/lib/navigation";
 import { type BillSort, countBills, listBills } from "~/lib/queries/bills.server";
 
@@ -17,13 +17,6 @@ const STAGES_ORDER = [
   "Mediation Approval",
   "Presidential Reservations",
   "Publication Period Reduction",
-];
-
-const SORT_OPTIONS = [
-  { value: "recent", label: "Most recent" },
-  { value: "most-debated", label: "Most debated" },
-  { value: "most-speeches", label: "Most speeches" },
-  { value: "name", label: "A to Z" },
 ];
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -62,23 +55,19 @@ export function meta() {
 }
 
 export default function BillsIndex({ loaderData }: Route.ComponentProps) {
-  const { bills, q, sort, page, hasMore, totalPages, searchStr } = loaderData;
+  const { bills, sort, page, hasMore, totalPages, searchStr } = loaderData;
 
   return (
     <div className="page-frame py-12">
       <div className="mb-8">
-        <h1 className="font-serif text-3xl mb-1">Bills</h1>
+        <div className="mb-1 flex items-center gap-1">
+          <h1 className="font-serif text-3xl">Bills</h1>
+          <ParliamentInfo topic="bills" />
+        </div>
         <p className="text-sm" style={{ color: "var(--color-muted)" }}>
           Legislative tracker · 13th Parliament
         </p>
       </div>
-
-      <PageToolbar
-        q={q}
-        searchPlaceholder="Search bills…"
-        filterGroups={[]}
-        sort={{ current: sort, options: SORT_OPTIONS }}
-      />
 
       <div className="divide-y divide-border">
         {bills.length === 0 && (

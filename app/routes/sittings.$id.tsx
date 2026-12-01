@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, data, redirect, useLocation, useNavigate } from "react-router";
 
 import { MarkdownContent } from "~/components/MarkdownContent";
@@ -6,10 +6,12 @@ import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
 import { NoVideoThumbnail } from "~/components/NoVideoThumbnail";
 import { PreviewChips } from "~/components/PreviewChips";
+import { SittingVideoPlayer, formatTimestamp } from "~/components/SittingVideoPlayer";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import {
   getSittingById,
   getSittingPreviews,
+  getSittingSectionTimestamps,
   getSpeakerMembers,
   resolveLegacySittingSuffix,
 } from "~/lib/queries/sittings.server";
@@ -17,15 +19,17 @@ import {
   type Contributor,
   type SpeakerMap,
   type TopicTime,
-  type TranscriptNode,
   analyseSitting,
 } from "~/lib/sitting-stats";
 import { resolveSourceUrl, sourceHost } from "~/lib/source-urls";
-import { youtubeId } from "~/lib/youtube";
+import type { Contribution } from "~/types/generated/Contribution";
+import type { HansardSection } from "~/types/generated/HansardSection";
+import type { HansardSitting } from "~/types/generated/HansardSitting";
+import type { HansardSubsection } from "~/types/generated/HansardSubsection";
 
 import type { Route } from "./+types/sittings.$id";
 
-export async function loader({ params }: Route.LoaderArgs) {
+export async function loader({ params, request }: Route.LoaderArgs) {
   const routeParam = decodeURIComponent(params.id!);
   const isUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(routeParam);
   if (!isUuid) {
@@ -40,11 +44,23 @@ export async function loader({ params }: Route.LoaderArgs) {
   const sitting = await getSittingById(routeParam);
   if (!sitting) throw data("Sitting not found", { status: 404 });
   if (routeParam !== sitting.id) throw redirect(`/sittings/${sitting.id}`, 308);
-  const [speakerMap, previews] = await Promise.all([
+  const [speakerMap, previews, sectionTimestamps] = await Promise.all([
     getSpeakerMembers(sitting.id),
     getSittingPreviews(sitting.id),
+    sitting.youtubeUrl
+      ? getSittingSectionTimestamps(sitting.id)
+      : Promise.resolve(new Map<string, number>()),
   ]);
-  return { sitting, speakerMap, previews };
+  const url = new URL(request.url);
+  const t = Number(url.searchParams.get("t"));
+  return {
+    sitting,
+    speakerMap,
+    previews,
+    sectionTimestamps: [...sectionTimestamps.entries()],
+    // A shared moment: ?t=8444 opens the stream at second 8444.
+    startSeconds: Number.isFinite(t) && t > 0 ? t : null,
+  };
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -70,14 +86,69 @@ export function meta({ data }: Route.MetaArgs) {
 }
 
 export default function SittingDetail({ loaderData }: Route.ComponentProps) {
-  const { sitting: s, speakerMap, previews } = loaderData;
-  const transcript = s.rawJson as any;
-  const sections: TranscriptNode[] = transcript?.sections ?? [];
+  const { sitting: s, speakerMap, previews, sectionTimestamps, startSeconds } = loaderData;
+  const transcript = s.rawJson as HansardSitting | null;
+  const sections: HansardSitting["sections"] = transcript?.sections ?? [];
   const stats = analyseSitting(sections, speakerMap as SpeakerMap);
   const summary = s.generatedSummary ?? s.summary;
 
+  // The video layer: the player hands back a seek function, the playhead
+  // poll drives the reverse highlight, and the timestamps map keys the
+  // chips on section headers.
+  const [sectionTimestampMap] = useState(() => new Map(sectionTimestamps));
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const seekRef = useRef<((ms: number) => void) | null>(null);
+  const lastUserScrollRef = useRef(0);
+  const activeElementRef = useRef<HTMLElement | null>(null);
+
+  // Remember when the user last scrolled on their own so the reverse
+  // highlight never fights them for the scroll position.
+  useEffect(() => {
+    const markUserScroll = () => {
+      lastUserScrollRef.current = Date.now();
+    };
+    window.addEventListener("wheel", markUserScroll, { passive: true });
+    window.addEventListener("touchmove", markUserScroll, { passive: true });
+    return () => {
+      window.removeEventListener("wheel", markUserScroll);
+      window.removeEventListener("touchmove", markUserScroll);
+    };
+  }, []);
+
+  const onTimeUpdate = (ms: number) => {
+    // The active boundary is the last one that started before the playhead.
+    let current: string | null = null;
+    for (const [key, startMs] of sectionTimestampMap) {
+      if (startMs <= ms) current = key;
+      else break;
+    }
+    setActiveKey((previous) => {
+      if (previous !== current && current !== null) {
+        // Follow the playback gently: scroll the active section into view
+        // only when the user has not scrolled in the last four seconds.
+        const fourSecondsAgo = Date.now() - 4000;
+        if (lastUserScrollRef.current < fourSecondsAgo) {
+          activeElementRef.current?.scrollIntoView({
+            block: "start",
+            behavior: "smooth",
+          });
+        }
+      }
+      return current;
+    });
+  };
+
   const externalUrl = resolveSourceUrl(s.sourceUrl, s.sourceBaseUrl);
   const pdfUrl = s.pdfUrl ? resolveSourceUrl(s.pdfUrl, s.sourceBaseUrl ?? externalUrl) : null;
+
+  const videoContext = {
+    sectionTimestamps: sectionTimestampMap,
+    activeKey,
+    seek: (ms: number) => seekRef.current?.(ms),
+    registerActiveElement: (element: HTMLElement | null) => {
+      activeElementRef.current = element;
+    },
+  };
 
   return (
     <div className="page-frame py-12">
@@ -111,8 +182,17 @@ export default function SittingDetail({ loaderData }: Route.ComponentProps) {
             })}
           </p>
 
-          {/* 1. Video: YouTube player when linked, otherwise the Bunge Hub seal */}
-          <SittingVideo youtubeUrl={s.youtubeUrl} />
+          {/* 1. Video: the IFrame Player API drives seek and reverse
+              highlight; the Bunge Hub seal stands in until the stream is
+              linked. */}
+          <SittingVideo
+            youtubeUrl={s.youtubeUrl}
+            startSeconds={startSeconds}
+            onReady={(seekTo) => {
+              seekRef.current = seekTo;
+            }}
+            onTimeUpdate={onTimeUpdate}
+          />
 
           {/* 2. Bills and topics debated in this sitting */}
           {(previews.bills.length > 0 || previews.topics.length > 0) && (
@@ -172,8 +252,8 @@ export default function SittingDetail({ loaderData }: Route.ComponentProps) {
           Full transcript
         </div>
         <div className="space-y-10">
-          {sections.map((section: any, si: number) => (
-            <SectionBlock key={si} section={section} speakerMap={speakerMap} />
+          {sections.map((section, si: number) => (
+            <SectionBlock key={si} section={section} speakerMap={speakerMap} video={videoContext} />
           ))}
         </div>
       </div>
@@ -206,20 +286,29 @@ function BackToSittings() {
   );
 }
 
-/* YouTube recording of the sitting. youtube_url is set manually or by a future
-   enrichment step; until then the Bunge Hub seal stands in. */
-function SittingVideo({ youtubeUrl }: { youtubeUrl?: string | null }) {
+/* YouTube recording of the sitting, on the IFrame Player API so the
+   timestamp chips can seek within the page and the transcript can follow
+   the playhead. youtube_url is set by the odnelazm youtube enrichment;
+   until then the Bunge Hub seal stands in. */
+function SittingVideo({
+  youtubeUrl,
+  startSeconds,
+  onReady,
+  onTimeUpdate,
+}: {
+  youtubeUrl?: string | null;
+  startSeconds: number | null;
+  onReady?: (seekTo: (ms: number) => void) => void;
+  onTimeUpdate?: (ms: number) => void;
+}) {
   if (youtubeUrl) {
     return (
-      <div className="aspect-video overflow-hidden rounded-xl border border-border bg-surface">
-        <iframe
-          src={`https://www.youtube.com/embed/${youtubeId(youtubeUrl)}`}
-          title="Parliamentary sitting recording"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
-          className="h-full w-full"
-        />
-      </div>
+      <SittingVideoPlayer
+        youtubeUrl={youtubeUrl}
+        startSeconds={startSeconds}
+        onReady={onReady}
+        onTimeUpdate={onTimeUpdate}
+      />
     );
   }
   return (
@@ -439,28 +528,87 @@ export function subsectionId(title: string): string {
     .replace(/^-|-$/g, "");
 }
 
-function SectionBlock({ section, speakerMap }: { section: any; speakerMap: Record<string, any> }) {
+type VideoContext = {
+  sectionTimestamps: Map<string, number>;
+  activeKey: string | null;
+  seek: (ms: number) => void;
+  registerActiveElement: (element: HTMLElement | null) => void;
+};
+
+function TimestampChip({ ms, onSeek }: { ms: number; onSeek: () => void }) {
+  return (
+    <button
+      onClick={(event) => {
+        event.stopPropagation();
+        onSeek();
+      }}
+      title={`Jump to ${formatTimestamp(ms)} in the recording`}
+      className="shrink-0 rounded border border-border bg-surface px-2 py-0.5 font-medium text-xs text-accent tabular-nums"
+    >
+      ▸ {formatTimestamp(ms)}
+    </button>
+  );
+}
+
+function SectionBlock({
+  section,
+  speakerMap,
+  video,
+}: {
+  section: HansardSection;
+  speakerMap: SpeakerMap;
+  video: VideoContext;
+}) {
   const [open, setOpen] = useState(true);
   const hasContent =
     (section.contributions?.length ?? 0) > 0 || (section.subsections?.length ?? 0) > 0;
+  const headerRef = useRef<HTMLDivElement>(null);
+
+  const timestamp = video.sectionTimestamps.get(section.sectionType);
+  const isActive = video.activeKey === section.sectionType;
+
+  useEffect(() => {
+    if (isActive) {
+      video.registerActiveElement(headerRef.current);
+    }
+  }, [isActive, video]);
 
   if (!hasContent && !section.sectionType) return null;
 
   return (
     <div>
       {section.sectionType && (
-        <button
-          onClick={() => setOpen((v) => !v)}
-          className="w-full text-left flex items-center justify-between gap-2 pb-2 mb-4"
-          style={{ borderBottom: `2px solid var(--color-accent)` }}
+        <div
+          ref={headerRef}
+          className="flex items-center justify-between gap-2 pb-2 mb-4"
+          style={{
+            borderBottom: "2px solid var(--color-accent)",
+            ...(isActive
+              ? { backgroundColor: "var(--color-surface)", borderRadius: "6px 6px 0 0" }
+              : {}),
+          }}
         >
-          <span className="font-serif text-xl font-medium" style={{ color: "var(--color-accent)" }}>
-            {section.sectionType}
-          </span>
-          <span className="text-xs shrink-0" style={{ color: "var(--color-muted)" }}>
-            {open ? "collapse ↑" : "expand ↓"}
-          </span>
-        </button>
+          <button onClick={() => setOpen((v) => !v)} className="text-left flex-1 min-w-0">
+            <span
+              className="font-serif text-xl font-medium"
+              style={{ color: "var(--color-accent)" }}
+            >
+              {section.sectionType}
+            </span>
+          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {timestamp != null && (
+              <TimestampChip ms={timestamp} onSeek={() => video.seek(timestamp)} />
+            )}
+            <button
+              onClick={() => setOpen((v) => !v)}
+              className="shrink-0 text-xs"
+              style={{ color: "var(--color-muted)" }}
+            >
+              {open ? "collapse ↑" : "expand ↓"}
+            </button>
+          </div>
+        </div>
       )}
 
       {open && (
@@ -469,7 +617,13 @@ function SectionBlock({ section, speakerMap }: { section: any; speakerMap: Recor
             <ContributionList contributions={section.contributions} speakerMap={speakerMap} />
           )}
           {(section.subsections ?? []).map((sub: any, ssi: number) => (
-            <SubsectionBlock key={ssi} subsection={sub} speakerMap={speakerMap} />
+            <SubsectionBlock
+              key={ssi}
+              subsection={sub}
+              speakerMap={speakerMap}
+              video={video}
+              sectionType={section.sectionType}
+            />
           ))}
         </div>
       )}
@@ -480,13 +634,22 @@ function SectionBlock({ section, speakerMap }: { section: any; speakerMap: Recor
 function SubsectionBlock({
   subsection,
   speakerMap,
+  video,
+  sectionType,
 }: {
-  subsection: any;
-  speakerMap: Record<string, any>;
+  subsection: HansardSubsection;
+  speakerMap: SpeakerMap;
+  video: VideoContext;
+  sectionType: string;
 }) {
   const count = subsection.contributions?.length ?? 0;
   const id = subsectionId(subsection.title);
   const [open, setOpen] = useState(count <= 20);
+  const headerRef = useRef<HTMLDivElement>(null);
+
+  const key = sectionType && subsection.title ? `${sectionType}::${subsection.title}` : null;
+  const timestamp = key ? video.sectionTimestamps.get(key) : undefined;
+  const isActive = key != null && video.activeKey === key;
 
   // If this subsection is the URL anchor target, ensure it is open
   useEffect(() => {
@@ -495,24 +658,42 @@ function SubsectionBlock({
     }
   }, [id]);
 
+  useEffect(() => {
+    if (isActive) {
+      video.registerActiveElement(headerRef.current);
+    }
+  }, [isActive, video]);
+
   if (!subsection.title && count === 0) return null;
 
   return (
     <div
       id={subsectionId(subsection.title)}
-      className="pl-4"
-      style={{ borderLeft: "2px solid var(--color-border)", scrollMarginTop: "5rem" }}
+      className="pl-4 rounded"
+      style={{
+        borderLeft: `2px solid ${isActive ? "var(--color-accent)" : "var(--color-border)"}`,
+        scrollMarginTop: "5rem",
+        ...(isActive ? { backgroundColor: "var(--color-surface)" } : {}),
+      }}
     >
       {subsection.title && (
-        <button
-          onClick={() => setOpen((v) => !v)}
-          className="w-full text-left flex items-center justify-between gap-2 mb-4"
-        >
-          <span className="font-medium text-base">{subsection.title}</span>
-          <span className="text-xs shrink-0 ml-2" style={{ color: "var(--color-muted)" }}>
-            {count} contribution{count !== 1 ? "s" : ""} {open ? "↑" : "↓"}
-          </span>
-        </button>
+        <div ref={headerRef} className="flex items-center justify-between gap-2 mb-4">
+          <button onClick={() => setOpen((v) => !v)} className="text-left flex-1 min-w-0">
+            <span className="font-medium text-base">{subsection.title}</span>
+          </button>
+          <div className="ml-2 flex shrink-0 items-center gap-2">
+            {timestamp != null && (
+              <TimestampChip ms={timestamp} onSeek={() => video.seek(timestamp)} />
+            )}
+            <button
+              onClick={() => setOpen((v) => !v)}
+              className="shrink-0 text-xs"
+              style={{ color: "var(--color-muted)" }}
+            >
+              {count} contribution{count !== 1 ? "s" : ""} {open ? "↑" : "↓"}
+            </button>
+          </div>
+        </div>
       )}
       {open && (
         <ContributionList contributions={subsection.contributions ?? []} speakerMap={speakerMap} />
@@ -530,14 +711,14 @@ function ContributionList({
 }) {
   return (
     <div className="space-y-5">
-      {contributions.map((c: any, ci: number) => (
+      {contributions.map((c, ci: number) => (
         <Contribution key={ci} c={c} speakerMap={speakerMap} />
       ))}
     </div>
   );
 }
 
-function Contribution({ c, speakerMap }: { c: any; speakerMap: Record<string, any> }) {
+function Contribution({ c, speakerMap }: { c: Contribution; speakerMap: SpeakerMap }) {
   const [expanded, setExpanded] = useState(false);
   const member =
     (c.speakerUrl ? speakerMap[`url:${c.speakerUrl}`] : null) ??

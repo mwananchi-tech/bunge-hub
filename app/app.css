@@ -104,3 +104,58 @@ body {
     font-size: 16px;
   }
 }
+
+/* County shapes on the members map (/members/map). data-state is set from
+   React: "selected" for the picked county, "dimmed" while another county is
+   picked, absent otherwise. */
+.county-path {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+  stroke-width: 1;
+  cursor: pointer;
+  transition: fill 120ms ease;
+}
+
+.county-path:hover {
+  fill: var(--color-accent-subtle-pressed);
+}
+
+/* Clicks focus the paths (they are buttons for keyboard users); suppress the
+   browser's default focus box and indicate keyboard focus with the stroke,
+   matching the theme instead of the platform blue. */
+.county-path:focus {
+  outline: none;
+}
+
+.county-path:focus-visible {
+  stroke: var(--color-focus);
+  stroke-width: 2.5;
+}
+
+.county-path[data-state="dimmed"] {
+  fill: color-mix(in srgb, var(--color-surface) 55%, var(--color-bg));
+}
+
+.county-path[data-state="selected"],
+.county-path[data-state="selected"]:hover {
+  fill: var(--color-accent);
+  stroke: var(--color-accent-hover);
+}
+
+/* Contribution shading: each shaded path carries a --fill-pct of the county's
+   total (bills + topics) relative to the busiest county. The explicit hover
+   rule out-ranks the attribute selector so hover still reads at any shade. */
+.county-path[data-shaded="1"] {
+  fill: color-mix(in srgb, var(--color-accent) var(--fill-pct, 0%), var(--color-surface));
+}
+
+.county-path[data-shaded="1"]:hover {
+  fill: var(--color-accent-subtle-pressed);
+}
+
+/* Wider content frame for pages that want more horizontal room than the
+   default (the members map). Overrides the same token page-frame reads, so
+   the fixed-logo gutter arithmetic stays consistent. */
+@utility page-frame--wide {
+  --frame-width: 88rem;
+}
