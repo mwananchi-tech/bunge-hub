@@ -20,6 +20,10 @@ const countyKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "")
  *  it gets a clickable square beside the map instead of one on it. */
 const DIASPORA_KEY = countyKey("Diaspora");
 
+/* Panel sections show this many rows before folding the rest behind a
+ * "Show all" toggle, so a long list never stretches the map column. */
+const ROWS_PER_SECTION = 8;
+
 type Point = [number, number];
 
 /** Rings in the coarse outlines can arrive as [lng, lat] pairs or as flat
@@ -149,6 +153,7 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
   const [hover, setHover] = useState<{ name: string; x: number; y: number } | null>(null);
   const [showContributions, setShowContributions] = useState(false);
   const [showNominated, setShowNominated] = useState(false);
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
 
   const byCounty = useMemo(() => {
     const groups = new Map<string, MapMember[]>();
@@ -235,7 +240,19 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
   const toggleCounty = (key: string) => {
     setSelected((current) => (current === key ? null : key));
     setFocusConstituency(null);
+    setExpandedSections(new Set());
   };
+
+  const toggleSection = (id: string) =>
+    setExpandedSections((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const sectionRows = (id: string, rows: MapMember[]) =>
+    expandedSections.has(id) ? rows : rows.slice(0, ROWS_PER_SECTION);
 
   /* A cursor-following tooltip naming the county under the pointer. */
   const handleMapMouseMove = (event: MouseEvent<SVGSVGElement>) => {
@@ -278,6 +295,7 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
           onChange={(event) => {
             setSelected(event.target.value || null);
             setFocusConstituency(null);
+            setExpandedSections(new Set());
           }}
           className="w-full rounded-control border border-border bg-surface p-2 text-sm text-text lg:hidden"
           aria-label="Select a county"
@@ -294,14 +312,14 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
         </select>
       </div>
 
-      <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         {/* Map */}
         <div className="rounded-control border border-border bg-bg p-3 sm:p-4 lg:flex-1">
           <div className="relative">
             <svg
               viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
               style={{ aspectRatio: `${MAP_WIDTH} / ${MAP_HEIGHT}` }}
-              className="block max-h-[60vh] w-full select-none sm:max-h-[75vh] lg:max-h-[85vh]"
+              className="block max-h-[60dvh] w-full select-none sm:max-h-[75dvh] lg:max-h-[calc(100vh-18rem)]"
               role="img"
               aria-label="Counties of Kenya"
               onMouseMove={handleMapMouseMove}
@@ -390,7 +408,7 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
         </div>
 
         {/* Members panel */}
-        <aside className="w-full shrink-0 lg:w-96">
+        <aside className="w-full shrink-0 lg:max-h-[calc(100vh-18rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:w-96">
           {selectedTitle ? (
             <div className="rounded-control border border-border bg-bg p-4">
               <h2 className="font-serif text-2xl">{selectedTitle}</h2>
@@ -411,7 +429,7 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
               {senators.length > 0 && (
                 <section>
                   <SectionLabel>Senate</SectionLabel>
-                  {senators.map((m) => (
+                  {sectionRows("senate", senators).map((m) => (
                     <MemberRow
                       key={m.id}
                       m={m}
@@ -419,13 +437,18 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
                       trailing={contributionsFor(m, showContributions)}
                     />
                   ))}
+                  <MoreLess
+                    count={senators.length}
+                    expanded={expandedSections.has("senate")}
+                    onClick={() => toggleSection("senate")}
+                  />
                 </section>
               )}
 
               {womenReps.length > 0 && (
                 <section>
                   <SectionLabel>Woman Representative</SectionLabel>
-                  {womenReps.map((m) => (
+                  {sectionRows("women-reps", womenReps).map((m) => (
                     <MemberRow
                       key={m.id}
                       m={m}
@@ -433,6 +456,11 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
                       trailing={contributionsFor(m, showContributions)}
                     />
                   ))}
+                  <MoreLess
+                    count={womenReps.length}
+                    expanded={expandedSections.has("women-reps")}
+                    onClick={() => toggleSection("women-reps")}
+                  />
                 </section>
               )}
 
@@ -457,7 +485,7 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
                       ))}
                     </div>
                   )}
-                  {visibleMps.map((m) => (
+                  {sectionRows("mps", visibleMps).map((m) => (
                     <MemberRow
                       key={m.id}
                       m={m}
@@ -465,6 +493,11 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
                       trailing={contributionsFor(m, showContributions)}
                     />
                   ))}
+                  <MoreLess
+                    count={visibleMps.length}
+                    expanded={expandedSections.has("mps")}
+                    onClick={() => toggleSection("mps")}
+                  />
                 </section>
               )}
             </div>
@@ -476,32 +509,30 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
               </p>
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <div className="rounded-control border border-border bg-surface p-3 text-center">
-                  <span className="block font-serif text-2xl leading-none">{byCounty.size}</span>
-                  <span className="mt-1 block text-xs text-muted">
-                    counties represented{" "}
+                  <span className="flex items-center justify-center gap-1.5 font-serif text-2xl leading-none">
+                    {byCounty.size}
                     <InfoTooltip
                       text="The Constitution fixes 47 counties. Mzalendo's listings also carry a Diaspora senate seat recorded as a county, so the data holds one value more than the map can draw."
                       width="w-56"
                     />
                   </span>
+                  <span className="mt-1 block text-xs text-muted">counties represented</span>
                 </div>
                 <div className="rounded-control border border-border bg-surface p-3 text-center">
-                  <span className="block font-serif text-2xl leading-none">
+                  <span className="flex items-center justify-center gap-1.5 font-serif text-2xl leading-none">
                     {totalConstituencies}
-                  </span>
-                  <span className="mt-1 block text-xs text-muted">
-                    constituencies matched{" "}
                     <InfoTooltip
                       text="Fixed at 290 by the Constitution. This counts constituency names as they appear on mzalendo member listings; it matches today and can drift if a listing spells one differently."
                       width="w-56"
                     />
                   </span>
+                  <span className="mt-1 block text-xs text-muted">constituencies matched</span>
                 </div>
               </div>
               {showNominated && nominatedMembers.length > 0 && (
                 <div className="mt-4">
                   <SectionLabel>Nominated members</SectionLabel>
-                  {nominatedMembers.map((m) => (
+                  {sectionRows("nominated", nominatedMembers).map((m) => (
                     <MemberRow
                       key={m.id}
                       m={m}
@@ -509,6 +540,11 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
                       trailing={contributionsFor(m, showContributions)}
                     />
                   ))}
+                  <MoreLess
+                    count={nominatedMembers.length}
+                    expanded={expandedSections.has("nominated")}
+                    onClick={() => toggleSection("nominated")}
+                  />
                 </div>
               )}
             </div>
@@ -562,6 +598,30 @@ function contributionsFor(m: MapMember, show: boolean): ReactNode {
     <span className="shrink-0 text-xs text-muted tabular-nums">
       {m.billsCount.toLocaleString()} bills · {m.topicsCount.toLocaleString()} topics
     </span>
+  );
+}
+
+/* Section pagination: sections fold after ROWS_PER_SECTION rows so a long
+ * county list never stretches the map column. */
+function MoreLess({
+  count,
+  expanded,
+  onClick,
+}: {
+  count: number;
+  expanded: boolean;
+  onClick: () => void;
+}) {
+  if (count <= ROWS_PER_SECTION) return null;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={expanded}
+      className="my-1 cursor-pointer text-xs text-muted hover:underline"
+    >
+      {expanded ? "Show fewer" : `Show all ${count}`}
+    </button>
   );
 }
 
