@@ -408,7 +408,7 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
         </div>
 
         {/* Members panel */}
-        <aside className="w-full shrink-0 lg:max-h-[85vh] lg:overflow-x-hidden lg:overflow-y-auto lg:w-96">
+        <aside className="w-full shrink-0 lg:max-h-[calc(100vh-18rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:w-96">
           {selectedTitle ? (
             <div className="rounded-control border border-border bg-bg p-4">
               <h2 className="font-serif text-2xl">{selectedTitle}</h2>
