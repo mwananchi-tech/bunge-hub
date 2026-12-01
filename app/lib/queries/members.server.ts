@@ -292,10 +292,9 @@ export type MapMember = {
   topicsCount: number;
 };
 
-/** All members of the current parliament — the members map groups these
+/** All members of the current parliament; the members map groups these
  *  client-side. bills_count and topics_count mirror getMemberBillCount /
- *  getMemberTopicCount so the map's numbers match the ones on member
- *  profiles. */
+ *  getMemberTopicCount so the map's numbers match member profiles. */
 export async function listMembersWithCounty() {
   return db<MapMember[]>`
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.role,
