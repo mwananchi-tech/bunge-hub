@@ -5,6 +5,7 @@ import { FilterButton, FilterPanel } from "~/components/FilterPanel";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { PageToolbar } from "~/components/PageToolbar";
 import { Pagination } from "~/components/Pagination";
+import { ButtonLink } from "~/components/ui/Button";
 import { formatMemberName } from "~/lib/member-name";
 import { fromParam } from "~/lib/navigation";
 import {
@@ -110,7 +111,16 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
         filterGroups={[]}
         sort={{ current: sort, options: SORT_OPTIONS, paramName: "sort" }}
         extraActions={
-          <FilterButton activeCount={activeFilterCount} onClick={() => setShowFilters((v) => !v)} />
+          <>
+            <FilterButton
+              activeCount={activeFilterCount}
+              onClick={() => setShowFilters((v) => !v)}
+            />
+            <ButtonLink to="/members/map" variant="outlined" className="shrink-0">
+              <MapIcon />
+              Map view
+            </ButtonLink>
+          </>
         }
       />
 
@@ -275,6 +285,25 @@ function speakerBadge(role: string | null, constituency: string | null) {
   if (text.includes("deputy speaker")) return <Badge label="Deputy Speaker" />;
   if (text.includes("speaker")) return <Badge label="Speaker" />;
   return null;
+}
+
+function MapIcon() {
+  return (
+    <svg
+      className="w-3.5 h-3.5"
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth={2}
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14"
+      />
+    </svg>
+  );
 }
 
 function Badge({ label }: { label: string }) {
