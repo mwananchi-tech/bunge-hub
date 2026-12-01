@@ -162,12 +162,49 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
         <MemberAvatar
           name={displayName}
           src={m.photoUrl}
-          className="w-24 h-24 rounded-full object-cover shrink-0"
+          className={`w-24 h-24 rounded-full object-cover shrink-0${
+            m.standingEnd === "deceased" ? " grayscale" : ""
+          }`}
           fallbackClassName="font-serif text-3xl"
           style={{ border: "2px solid var(--color-border)" }}
         />
         <div className="min-w-0">
           <h1 className="font-serif text-3xl mb-1">{displayName}</h1>
+          {m.standingEnd && (
+            <p className="text-sm mb-2 flex flex-wrap items-center gap-2">
+              <span
+                className="px-2 py-0.5 rounded text-xs font-medium"
+                style={{
+                  backgroundColor:
+                    m.standingEnd === "deceased" ? "var(--color-text)" : "var(--color-surface)",
+                  color: m.standingEnd === "deceased" ? "var(--color-bg)" : "var(--color-muted)",
+                  border: m.standingEnd === "deceased" ? "none" : "1px solid var(--color-border)",
+                }}
+              >
+                {standingLabel(m.standingEnd)}
+              </span>
+              {m.standingEndedOn && (
+                <span style={{ color: "var(--color-muted)" }}>
+                  {new Date(m.standingEndedOn).toLocaleDateString("en-KE", {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </span>
+              )}
+              {m.standingSourceUrl && (
+                <a
+                  href={m.standingSourceUrl}
+                  className="underline"
+                  style={{ color: "var(--color-muted)" }}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Official notice
+                </a>
+              )}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2 text-sm mb-2">
             {m.party && (
               <span
@@ -185,6 +222,12 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
               <>
                 <span style={{ color: "var(--color-border)" }}>·</span>
                 <span style={{ color: "var(--color-muted)" }}>{m.constituency}</span>
+              </>
+            )}
+            {m.county && !(m.constituency ?? "").toLowerCase().includes(m.county.toLowerCase()) && (
+              <>
+                <span style={{ color: "var(--color-border)" }}>·</span>
+                <span style={{ color: "var(--color-muted)" }}>{m.county} County</span>
               </>
             )}
           </div>
@@ -456,4 +499,18 @@ function fmt(d: string) {
     month: "short",
     year: "numeric",
   });
+}
+
+/** Why a member stopped serving, in plain words. */
+function standingLabel(standingEnd: string) {
+  switch (standingEnd) {
+    case "deceased":
+      return "Died in office";
+    case "resigned":
+      return "Resigned";
+    case "recalled":
+      return "Recalled";
+    default:
+      return "No longer serving";
+  }
 }

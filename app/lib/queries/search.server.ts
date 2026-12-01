@@ -7,13 +7,16 @@ export type SearchResult = {
   subtitle: string;
   urlPath: string;
   score: number;
+  /** How many results of this type matched in total (the list itself is capped). */
+  total: number;
 };
 
-export async function search(query: string, limit = 20): Promise<SearchResult[]> {
+/** Up to `perType` results for each type, so a busy type (topics) can't crowd out the others. */
+export async function search(query: string, perType = 20): Promise<SearchResult[]> {
   if (query.trim().length < 2) return [];
   // Three branches unified by UNION ALL, each using a different matching strategy:
-  // - Members: pg_trgm word_similarity for fuzzy name/constituency matching. The %>>
-  //   operator (word similarity threshold) drives the WHERE clause; greatest() across
+  // - Members: pg_trgm word_similarity for fuzzy name/constituency/county matching. The
+  //   %>> operator (word similarity threshold) drives the WHERE clause; greatest() across
   //   all similarity variants produces a comparable score.
   // - Bills: full-text search via websearch_to_tsquery with ILIKE fallback for short
   //   queries that don't produce valid tsquery tokens. ts_rank scores the results.
@@ -31,12 +34,15 @@ export async function search(query: string, limit = 20): Promise<SearchResult[]>
                word_similarity(${query}, m.name),
                similarity(${query}, m.name),
                word_similarity(${query}, coalesce(m.constituency, '')),
-               similarity(${query}, coalesce(m.constituency, ''))
+               similarity(${query}, coalesce(m.constituency, '')),
+               word_similarity(${query}, coalesce(m.county, '')),
+               similarity(${query}, coalesce(m.county, ''))
              )::float AS score
       FROM members m
       WHERE m.name %>> ${query}
          OR m.name ILIKE ${"%" + query + "%"}
          OR m.constituency ILIKE ${"%" + query + "%"}
+         OR m.county ILIKE ${"%" + query + "%"}
 
       UNION ALL
 
@@ -65,8 +71,14 @@ export async function search(query: string, limit = 20): Promise<SearchResult[]>
         AND (to_tsvector('english', t.title) @@ websearch_to_tsquery('english', ${query})
          OR t.title ILIKE ${"%" + query + "%"})
     )
-    SELECT * FROM results
+    SELECT type, id, title, subtitle, url_path, score, total
+    FROM (
+      SELECT r.*,
+             row_number() OVER (PARTITION BY r.type ORDER BY r.score DESC) AS rank,
+             count(*) OVER (PARTITION BY r.type)::int                      AS total
+      FROM results r
+    ) ranked
+    WHERE rank <= ${perType}
     ORDER BY score DESC
-    LIMIT ${limit}
   `;
 }

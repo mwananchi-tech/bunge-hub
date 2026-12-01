@@ -10,6 +10,7 @@ import {
 } from "~/components/FilterSheet";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { Pagination } from "~/components/Pagination";
+import { ButtonLink } from "~/components/ui/Button";
 import { formatMemberName } from "~/lib/member-name";
 import { fromParam } from "~/lib/navigation";
 import {
@@ -178,7 +179,8 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
         </p>
       </div>
 
-      {/* One search box and one Filters button. Press Enter to search. */}
+      {/* One search box, one Filters button and Map view. Press Enter to search.
+          On phones Map view is a 44px icon so the search box keeps its room. */}
       <div className="flex gap-2 md:max-w-xl">
         <Form method="get" role="search" className="flex-1 min-w-0">
           {[...toParams(applied, undefined)].map(([k, v]) => (
@@ -188,12 +190,21 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
             type="search"
             name="q"
             defaultValue={q}
-            placeholder="Search by name, party or constituency"
+            placeholder="Search by name, party, constituency or county"
             aria-label="Search members"
             className="h-11 md:h-8 w-full rounded-control border border-border bg-surface px-4 md:px-3 text-sm text-text"
           />
         </Form>
         <FiltersButton count={activeChips.length} onClick={openSheet} />
+        <ButtonLink
+          to="/members/map"
+          variant="outlined"
+          aria-label="Map view"
+          className="shrink-0 h-11! w-11! px-0! justify-center md:h-8! md:w-auto! md:px-3!"
+        >
+          <MapIcon />
+          <span className="hidden md:inline">Map view</span>
+        </ButtonLink>
       </div>
 
       {activeChips.length > 0 && (
@@ -256,7 +267,9 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
                 <MemberAvatar
                   name={displayName}
                   src={m.photoUrl}
-                  className="w-11 h-11 rounded-full object-cover shrink-0"
+                  className={`w-11 h-11 rounded-full object-cover shrink-0${
+                    m.standingEnd === "deceased" ? " grayscale" : ""
+                  }`}
                   style={{ border: "1px solid var(--color-border)" }}
                   fallbackStyle={{ fontSize: "1.1rem" }}
                 />
@@ -264,6 +277,9 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-medium text-sm truncate">{displayName}</span>
                     {speakerBadge(m.role, m.constituency)}
+                    {m.standingEnd && (
+                      <Badge label={m.standingEnd === "deceased" ? "Deceased" : "Former"} muted />
+                    )}
                   </div>
                   <div className="text-xs mt-0.5 flex items-center justify-between gap-2">
                     <span className="truncate" style={{ color: "var(--color-muted)" }}>
@@ -305,11 +321,35 @@ function speakerBadge(role: string | null, constituency: string | null) {
   return null;
 }
 
-function Badge({ label }: { label: string }) {
+function MapIcon() {
+  return (
+    <svg
+      className="w-3.5 h-3.5"
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth={2}
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14"
+      />
+    </svg>
+  );
+}
+
+function Badge({ label, muted = false }: { label: string; muted?: boolean }) {
   return (
     <span
       className="shrink-0 px-1.5 py-0.5 rounded font-medium"
-      style={{ backgroundColor: "var(--color-accent)", color: "white", fontSize: "10px" }}
+      style={{
+        backgroundColor: muted ? "var(--color-surface)" : "var(--color-accent)",
+        color: muted ? "var(--color-muted)" : "white",
+        border: muted ? "1px solid var(--color-border)" : "none",
+        fontSize: "10px",
+      }}
     >
       {label}
     </span>
