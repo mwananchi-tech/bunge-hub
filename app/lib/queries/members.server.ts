@@ -284,17 +284,39 @@ export type MapMember = {
   house: string;
   role: string | null;
   constituency: string | null;
-  county: string;
+  /** Null for members with no county: nominated members and the ex-officio
+   *  Speaker. The map groups county members client-side; nominated ones are
+   *  listed behind the Nominated toggle. */
+  county: string | null;
+  billsCount: number;
+  topicsCount: number;
 };
 
-/** Every member with a known county — the members map groups these client-side. */
+/** All members of the current parliament — the members map groups these
+ *  client-side. bills_count and topics_count mirror getMemberBillCount /
+ *  getMemberTopicCount so the map's numbers match the ones on member
+ *  profiles. */
 export async function listMembersWithCounty() {
   return db<MapMember[]>`
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.role,
-           m.constituency, m.county
+           m.constituency, m.county,
+           (SELECT count(DISTINCT b.id)
+              FROM bill_mention_speakers bms
+              JOIN bill_mentions bm ON bm.id = bms.bill_mention_id
+              JOIN bills b ON b.id = bm.bill_id
+              JOIN speakers sp ON sp.id = bms.speaker_id
+             WHERE sp.member_id = m.id
+               AND bms.active
+               AND bm.active)::int AS bills_count,
+           (SELECT count(*)
+              FROM topic_speakers ts
+              JOIN topics t ON t.id = ts.topic_id
+              JOIN speakers sp ON sp.id = ts.speaker_id
+             WHERE sp.member_id = m.id
+               AND ts.active
+               AND t.active)::int AS topics_count
     FROM members m
     WHERE m.parliament = '13th-parliament'
-      AND m.county IS NOT NULL
     ORDER BY m.name
   `;
 }
