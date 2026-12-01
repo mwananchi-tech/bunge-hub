@@ -274,3 +274,26 @@ export async function getMemberStats(memberId: string) {
   `;
   return stats;
 }
+
+export type MapMember = {
+  id: string;
+  name: string;
+  photoUrl: string | null;
+  party: string | null;
+  house: string;
+  role: string | null;
+  constituency: string | null;
+  county: string;
+};
+
+/** Every member with a known county — the members map groups these client-side. */
+export async function listMembersWithCounty() {
+  return db<MapMember[]>`
+    SELECT m.id, m.name, m.photo_url, m.party, m.house, m.role,
+           m.constituency, m.county
+    FROM members m
+    WHERE m.parliament = '13th-parliament'
+      AND m.county IS NOT NULL
+    ORDER BY m.name
+  `;
+}

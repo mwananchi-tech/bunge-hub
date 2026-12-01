@@ -16,7 +16,7 @@ import { youtubeThumbnail } from "~/lib/youtube";
 import type { Route } from "./+types/home";
 
 // Fixed by the Constitution of Kenya (Article 89 and the First Schedule), so they are not
-// counted from the data. They become links once constituencies and counties have pages.
+// counted from the data. Both tiles link to the map view of representatives by county.
 const CONSTITUENCIES = 290;
 const COUNTIES = 47;
 
@@ -110,8 +110,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-4">
           <StatTile value={stats.mps} label="MPs" to="/members?house=National+Assembly" />
           <StatTile value={stats.senators} label="Senators" to="/members?house=Senate" />
-          <StatTile value={CONSTITUENCIES} label="Constituencies" />
-          <StatTile value={COUNTIES} label="Counties" />
+          <StatTile value={CONSTITUENCIES} label="Constituencies" to="/members/map" />
+          <StatTile value={COUNTIES} label="Counties" to="/members/map" />
         </div>
         <MostActive mps={topMPs as HomeMember[]} senators={topSenators as HomeMember[]} />
       </section>
