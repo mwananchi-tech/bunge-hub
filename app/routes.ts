@@ -4,6 +4,7 @@ export default [
   index("routes/home.tsx"),
   route("search", "routes/search.tsx"),
   route("members", "routes/members._index.tsx"),
+  route("members/map", "routes/members.map.tsx"),
   route("members/:id", "routes/members.$id.tsx"),
   route("bills", "routes/bills._index.tsx"),
   route("bills/:id", "routes/bills.$id.tsx"),
