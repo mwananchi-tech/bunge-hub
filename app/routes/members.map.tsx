@@ -421,9 +421,7 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
               </p>
 
               {countyMembers.length === 0 && (
-                <p className="text-sm text-muted">
-                  No representatives recorded for this county yet.
-                </p>
+                <p className="text-sm text-muted">No members recorded for this county yet.</p>
               )}
 
               {senators.length > 0 && (
