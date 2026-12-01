@@ -301,7 +301,7 @@ export default function MembersMap({ loaderData }: Route.ComponentProps) {
             <svg
               viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
               style={{ aspectRatio: `${MAP_WIDTH} / ${MAP_HEIGHT}` }}
-              className="block max-h-[60vh] w-full select-none sm:max-h-[75vh] lg:max-h-[85vh]"
+              className="block max-h-[60dvh] w-full select-none sm:max-h-[75dvh] lg:max-h-[calc(100vh-18rem)]"
               role="img"
               aria-label="Counties of Kenya"
               onMouseMove={handleMapMouseMove}
