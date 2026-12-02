@@ -7,15 +7,26 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { MemberAvatar } from "~/components/MemberAvatar";
-import { SeatChip } from "~/components/SeatChip";
 import { formatMemberName } from "~/lib/member-name";
 import { memberSeat } from "~/lib/member-seat";
 import type { MemberActivity as Activity, ActivityKind } from "~/lib/queries/members.server";
 
 const KINDS: { id: ActivityKind; label: string; note: string }[] = [
-  { id: "most-active", label: "Most active", note: "Most active: top 10 by speeches in the House" },
-  { id: "least-active", label: "Least active", note: "Least active: fewest speeches in the House" },
-  { id: "most-bills", label: "Bills sponsored", note: "Bills sponsored: top 10 by bills" },
+  {
+    id: "most-active",
+    label: "Most active",
+    note: "top 10 by speeches in the House",
+  },
+  {
+    id: "least-active",
+    label: "Least active",
+    note: "fewest speeches in the House",
+  },
+  {
+    id: "most-bills",
+    label: "Bills sponsored",
+    note: "top 10 by bills sponsored",
+  },
 ];
 
 const HOUSES = [
@@ -124,9 +135,9 @@ export function MemberActivity({ activity }: { activity: Activity }) {
                     >
                       {name}
                     </Link>
-                    <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs">
-                      {seat && <SeatChip kind={seat.kind} label={seat.label} />}
-                      <span className="truncate text-text">{seat?.place ?? m.party}</span>
+                    {/* No seat chip: the MPs / Senators tab already says it */}
+                    <div className="mt-0.5 truncate text-xs text-text">
+                      {seat?.place ?? m.party}
                     </div>
                     <div className="mt-0.5 text-xs tabular-nums text-muted">
                       {value.toLocaleString()} {unit}
@@ -169,7 +180,7 @@ function SortMenu({
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const label = KINDS.find((k) => k.id === value)!.label;
+  const current = KINDS.find((k) => k.id === value)!;
 
   useEffect(() => {
     if (!open) return;
@@ -191,29 +202,20 @@ function SortMenu({
   }, [open]);
 
   return (
-    <div ref={wrapRef} className="relative shrink-0 sm:col-span-1">
+    // On web the button is at least Map's width with its right edge in line
+    // with Map's; a longer ranking name grows it to the left.
+    <div ref={wrapRef} className="relative shrink-0 sm:col-span-1 sm:flex sm:justify-end">
       <button
         ref={buttonRef}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Sort: ${label}`}
+        aria-label={`Ranking: ${current.label}`}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-control border border-border bg-bg px-4 text-sm font-medium text-text cursor-pointer hover:border-muted md:h-8 md:px-3"
+        className="inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-border bg-bg px-4 text-sm font-medium text-text cursor-pointer hover:border-muted sm:min-w-full sm:shrink-0 md:h-8 md:px-3"
       >
-        <svg
-          className="size-3.5 shrink-0"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2}
-          aria-hidden
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M7 12h10M11 18h2" />
-        </svg>
-        {/* "Sort", like "Filters", so it fits Map's width; the note beside
-            it names the ranking that's on. */}
-        <span className="truncate">Sort</span>
+        {/* Names the ranking that's on */}
+        <span>{current.label}</span>
         <span aria-hidden className="text-[10px]">
           ▾
         </span>
