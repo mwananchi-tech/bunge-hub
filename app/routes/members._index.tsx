@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Form, Link, useFetcher, useNavigate } from "react-router";
 
+import { CountyMap } from "~/components/CountyMap";
 import {
   AppliedChip,
   FilterSheet,
@@ -11,9 +12,10 @@ import {
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { Pagination } from "~/components/Pagination";
 import { ParliamentInfo } from "~/components/ParliamentInfo";
+import { SeatChip } from "~/components/SeatChip";
 import { ButtonLink } from "~/components/ui/Button";
 import { formatMemberName } from "~/lib/member-name";
-import { type SeatKind, memberSeat } from "~/lib/member-seat";
+import { memberSeat } from "~/lib/member-seat";
 import { fromParam } from "~/lib/navigation";
 import {
   type MemberSort,
@@ -21,14 +23,31 @@ import {
   countMembers,
   getCommitteesByHouse,
   listMembers,
+  listMembersWithCounty,
 } from "~/lib/queries/members.server";
 
 import type { Route } from "./+types/members._index";
 
 const LIMIT = 36;
 
+/** Any of these in the URL means the visitor is searching or filtering, so
+ *  the page shows member cards. Without them it opens on the county map.
+ *  `view=list` is the plain "show me everyone" list. */
+const LIST_PARAMS = ["q", "house", "sort", "committee", "type", "page", "view"];
+
 export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
+  if (!LIST_PARAMS.some((key) => url.searchParams.has(key))) {
+    return {
+      mode: "map" as const,
+      members: await listMembersWithCounty(),
+      county: url.searchParams.get("county"),
+    };
+  }
+  return { mode: "list" as const, ...(await loadList(url)) };
+}
+
+async function loadList(url: URL) {
   const house = url.searchParams.get("house") ?? undefined;
   const sort = (url.searchParams.get("sort") ?? "name") as MemberSort;
   const q = url.searchParams.get("q") ?? undefined;
@@ -79,6 +98,79 @@ const SORT_OPTIONS = [
 ];
 
 export default function MembersIndex({ loaderData }: Route.ComponentProps) {
+  if (loaderData.mode === "map") {
+    return <MembersMapView members={loaderData.members} county={loaderData.county} />;
+  }
+  return <MembersList data={loaderData} />;
+}
+
+type ListData = Extract<Route.ComponentProps["loaderData"], { mode: "list" }>;
+type MapData = Extract<Route.ComponentProps["loaderData"], { mode: "map" }>;
+
+function PageHeading({ count, noun }: { count: number; noun: string }) {
+  return (
+    <div className="mb-8">
+      <div className="mb-1 flex items-center gap-1">
+        <h1 className="font-serif text-3xl">Members</h1>
+        <ParliamentInfo topic="members" />
+      </div>
+      <p className="text-sm" style={{ color: "var(--color-muted)" }}>
+        13th Parliament · 2022 to present ·{" "}
+        <span>
+          {count.toLocaleString()} {noun}
+          {count !== 1 ? "s" : ""}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/** The landing view: a search box, then the county map. Searching goes to
+ *  the card list, which already shows each member's seat and place. */
+function MembersMapView({
+  members,
+  county,
+}: {
+  members: MapData["members"];
+  county: string | null;
+}) {
+  return (
+    <div className="page-frame py-12">
+      <PageHeading count={members.length} noun="serving member" />
+
+      <Form method="get" role="search" className="md:max-w-xl">
+        <input
+          type="search"
+          name="q"
+          placeholder="Search a name, constituency or county"
+          aria-label="Search members"
+          className="h-11 md:h-8 w-full rounded-control border border-border bg-surface px-4 md:px-3 text-sm text-text"
+        />
+      </Form>
+
+      <div className="mt-4">
+        <CountyMap members={members} initialCounty={county} />
+      </div>
+
+      <div className="mt-2 flex flex-wrap gap-x-6">
+        <Link
+          to="/members?view=list"
+          className="inline-flex min-h-11 items-center text-[13px] font-medium text-accent hover:underline md:min-h-8"
+        >
+          See all members as a list →
+        </Link>
+        <Link
+          to="/members?type=nominated"
+          className="inline-flex min-h-11 items-center text-[13px] font-medium text-accent hover:underline md:min-h-8"
+        >
+          Nominated members →
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function MembersList({ data }: { data: ListData }) {
   const {
     members,
     house,
@@ -91,7 +183,7 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
     totalCount,
     committees,
     searchStr,
-  } = loaderData;
+  } = data;
   const [sheetOpen, setSheetOpen] = useState(false);
   const navigate = useNavigate();
   const applied: FilterValues = {
@@ -111,9 +203,10 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sheetOpen, draftKey]);
 
-  const draftCommittees =
-    preview.data && preview.state === "idle" ? preview.data.committees : committees;
-  const draftCount = preview.data && preview.state === "idle" ? preview.data.totalCount : undefined;
+  const previewList =
+    preview.data?.mode === "list" && preview.state === "idle" ? preview.data : undefined;
+  const draftCommittees = previewList ? previewList.committees : committees;
+  const draftCount = previewList?.totalCount;
 
   const groups: FilterSheetGroup[] = [
     { key: "sort", label: "Sort by", defaultValue: "name", options: SORT_OPTIONS },
@@ -171,21 +264,11 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="page-frame py-12">
-      <div className="mb-8">
-        <div className="mb-1 flex items-center gap-1">
-          <h1 className="font-serif text-3xl">Members</h1>
-          <ParliamentInfo topic="members" />
-        </div>
-        <p className="text-sm" style={{ color: "var(--color-muted)" }}>
-          13th Parliament · 2022 to present ·{" "}
-          <span>
-            {totalCount.toLocaleString()} member{totalCount !== 1 ? "s" : ""}
-          </span>
-        </p>
-      </div>
+      <PageHeading count={totalCount} noun="member" />
 
-      {/* One search box, one Filters button and Map view. Press Enter to search.
-          On phones Map view is a 44px icon so the search box keeps its room. */}
+      {/* One search box, one Filters button and the way back to the map. Press
+          Enter to search. On phones Map is a 44px icon so the search box keeps
+          its room. */}
       <div className="flex gap-2 md:max-w-xl">
         <Form method="get" role="search" className="flex-1 min-w-0">
           {[...toParams(applied, undefined)].map(([k, v]) => (
@@ -202,13 +285,13 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
         </Form>
         <FiltersButton count={activeChips.length} onClick={openSheet} />
         <ButtonLink
-          to="/members/map"
+          to="/members"
           variant="outlined"
-          aria-label="Map view"
+          aria-label="Back to the map"
           className="shrink-0 h-11! w-11! px-0! justify-center md:h-8! md:w-auto! md:px-3!"
         >
           <MapIcon />
-          <span className="hidden md:inline">Map view</span>
+          <span className="hidden md:inline">Map</span>
         </ButtonLink>
       </div>
 
@@ -333,26 +416,6 @@ function speakerBadge(role: string | null, constituency: string | null) {
   return null;
 }
 
-/** Seat colours: MP red, Woman Rep green, Senator gold, nominated grey.
- *  The word is always on the chip, so colour is never the only cue. */
-const SEAT_CHIP: Record<SeatKind, string> = {
-  mp: "border-accent/30 bg-accent-subtle text-accent",
-  "woman-rep": "border-green/30 bg-green-subtle text-green",
-  senator: "border-gold/50 bg-secondary-subtle text-secondary",
-  "nominated-mp": "border-border bg-surface text-muted",
-  "nominated-senator": "border-border bg-surface text-muted",
-};
-
-function SeatChip({ kind, label }: { kind: SeatKind; label: string }) {
-  return (
-    <span
-      className={`inline-flex h-5 shrink-0 items-center rounded-full border px-2 text-[11px] font-medium ${SEAT_CHIP[kind]}`}
-    >
-      {label}
-    </span>
-  );
-}
-
 function MapIcon() {
   return (
     <svg
@@ -388,9 +451,11 @@ function Badge({ label, muted = false }: { label: string; muted?: boolean }) {
   );
 }
 
-/** URL params for a set of filters, leaving out defaults so links stay short. */
+/** URL params for a set of filters, leaving out defaults so links stay short.
+ *  `view=list` is always set so clearing every filter stays on the list
+ *  instead of falling back to the map. */
 function toParams(values: FilterValues, q: string | undefined) {
-  const p = new URLSearchParams();
+  const p = new URLSearchParams({ view: "list" });
   if (values.house) p.set("house", values.house);
   if (values.sort && values.sort !== "name") p.set("sort", values.sort);
   if (q) p.set("q", q);
