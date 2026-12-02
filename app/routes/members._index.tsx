@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Form, Link, useFetcher, useNavigate } from "react-router";
 
-import { CountyMap } from "~/components/CountyMap";
 import {
   AppliedChip,
   FilterSheet,
@@ -9,10 +8,13 @@ import {
   type FilterValues,
   FiltersButton,
 } from "~/components/FilterSheet";
+import { MapInvite } from "~/components/MapInvite";
+import { MemberActivity } from "~/components/MemberActivity";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { Pagination } from "~/components/Pagination";
 import { ParliamentInfo } from "~/components/ParliamentInfo";
 import { SeatChip } from "~/components/SeatChip";
+import { StatTile } from "~/components/StatTile";
 import { ButtonLink } from "~/components/ui/Button";
 import { formatMemberName } from "~/lib/member-name";
 import { memberSeat } from "~/lib/member-seat";
@@ -22,29 +24,28 @@ import {
   type MemberType,
   countMembers,
   getCommitteesByHouse,
+  getMemberActivity,
   listMembers,
-  listMembersWithCounty,
 } from "~/lib/queries/members.server";
 
 import type { Route } from "./+types/members._index";
 
+const CONSTITUENCIES = 290;
+const COUNTIES = 47;
+
 const LIMIT = 36;
 
-/** Any of these in the URL means the visitor is searching or filtering, so
- *  the page shows member cards. Without them it opens on the county map.
- *  `view=list` is the plain "show me everyone" list. */
+/** Any of these in the URL means the visitor is searching, filtering or
+ *  paging, so the page shows just the member cards. Without them it is the
+ *  landing view: the numbers, Member activity and the map card come first.
+ *  `view=list` is the plain list, kept when every filter is cleared. */
 const LIST_PARAMS = ["q", "house", "sort", "committee", "type", "page", "view"];
 
 export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
-  if (!LIST_PARAMS.some((key) => url.searchParams.has(key))) {
-    return {
-      mode: "map" as const,
-      members: await listMembersWithCounty(),
-      county: url.searchParams.get("county"),
-    };
-  }
-  return { mode: "list" as const, ...(await loadList(url)) };
+  const landing = !LIST_PARAMS.some((key) => url.searchParams.has(key));
+  const [list, activity] = await Promise.all([loadList(url), landing ? getMemberActivity() : null]);
+  return { ...list, activity };
 }
 
 async function loadList(url: URL) {
@@ -90,88 +91,9 @@ export function meta() {
   ];
 }
 
-const SORT_OPTIONS = [
-  { value: "name", label: "A to Z" },
-  { value: "most-active", label: "Most active" },
-  { value: "least-active", label: "Least active" },
-  { value: "most-sponsored", label: "Most bills sponsored" },
-];
-
 export default function MembersIndex({ loaderData }: Route.ComponentProps) {
-  if (loaderData.mode === "map") {
-    return <MembersMapView members={loaderData.members} county={loaderData.county} />;
-  }
-  return <MembersList data={loaderData} />;
-}
-
-type ListData = Extract<Route.ComponentProps["loaderData"], { mode: "list" }>;
-type MapData = Extract<Route.ComponentProps["loaderData"], { mode: "map" }>;
-
-function PageHeading({ count, noun }: { count: number; noun: string }) {
-  return (
-    <div className="mb-8">
-      <div className="mb-1 flex items-center gap-1">
-        <h1 className="font-serif text-3xl">Members</h1>
-        <ParliamentInfo topic="members" />
-      </div>
-      <p className="text-sm" style={{ color: "var(--color-muted)" }}>
-        13th Parliament · 2022 to present ·{" "}
-        <span>
-          {count.toLocaleString()} {noun}
-          {count !== 1 ? "s" : ""}
-        </span>
-      </p>
-    </div>
-  );
-}
-
-/** The landing view: a search box, then the county map. Searching goes to
- *  the card list, which already shows each member's seat and place. */
-function MembersMapView({
-  members,
-  county,
-}: {
-  members: MapData["members"];
-  county: string | null;
-}) {
-  return (
-    <div className="page-frame py-12">
-      <PageHeading count={members.length} noun="serving member" />
-
-      <Form method="get" role="search" className="md:max-w-xl">
-        <input
-          type="search"
-          name="q"
-          placeholder="Search a name, constituency or county"
-          aria-label="Search members"
-          className="h-11 md:h-8 w-full rounded-control border border-border bg-surface px-4 md:px-3 text-sm text-text"
-        />
-      </Form>
-
-      <div className="mt-4">
-        <CountyMap members={members} initialCounty={county} />
-      </div>
-
-      <div className="mt-2 flex flex-wrap gap-x-6">
-        <Link
-          to="/members?view=list"
-          className="inline-flex min-h-11 items-center text-[13px] font-medium text-accent hover:underline md:min-h-8"
-        >
-          See all members as a list →
-        </Link>
-        <Link
-          to="/members?type=nominated"
-          className="inline-flex min-h-11 items-center text-[13px] font-medium text-accent hover:underline md:min-h-8"
-        >
-          Nominated members →
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-function MembersList({ data }: { data: ListData }) {
   const {
+    activity,
     members,
     house,
     sort,
@@ -183,11 +105,11 @@ function MembersList({ data }: { data: ListData }) {
     totalCount,
     committees,
     searchStr,
-  } = data;
+  } = loaderData;
   const [sheetOpen, setSheetOpen] = useState(false);
   const navigate = useNavigate();
+  // Ranking lives in Member activity now, so the sheet only filters.
   const applied: FilterValues = {
-    sort,
     house: house ?? "",
     type: memberType ?? "",
     committee: committee ?? "",
@@ -203,13 +125,11 @@ function MembersList({ data }: { data: ListData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sheetOpen, draftKey]);
 
-  const previewList =
-    preview.data?.mode === "list" && preview.state === "idle" ? preview.data : undefined;
+  const previewList = preview.data && preview.state === "idle" ? preview.data : undefined;
   const draftCommittees = previewList ? previewList.committees : committees;
   const draftCount = previewList?.totalCount;
 
   const groups: FilterSheetGroup[] = [
-    { key: "sort", label: "Sort by", defaultValue: "name", options: SORT_OPTIONS },
     {
       key: "house",
       label: "House",
@@ -264,13 +184,23 @@ function MembersList({ data }: { data: ListData }) {
 
   return (
     <div className="page-frame py-12">
-      <PageHeading count={totalCount} noun="member" />
+      <div className="mb-8">
+        <div className="mb-1 flex items-center gap-1">
+          <h1 className="font-serif text-3xl">Members</h1>
+          <ParliamentInfo topic="members" />
+        </div>
+        <p className="text-sm text-muted">
+          13th Parliament · 2022 to present · {totalCount.toLocaleString()} member
+          {totalCount !== 1 ? "s" : ""}
+        </p>
+      </div>
 
-      {/* One search box, one Filters button and the way back to the map. Press
-          Enter to search. On phones Map is a 44px icon so the search box keeps
-          its room. */}
-      <div className="flex gap-2 md:max-w-xl">
-        <Form method="get" role="search" className="flex-1 min-w-0">
+      {/* Search, Filters and Map. From sm up this row shares the stat tiles'
+          8 columns and 16px gaps: search spans three tiles, Filters and Map
+          split the fourth. Phones get search and Filters only; the map card
+          below is their way to the map. */}
+      <div className="flex gap-2 sm:grid sm:grid-cols-8 sm:gap-4">
+        <Form method="get" role="search" className="min-w-0 flex-1 sm:col-span-6">
           {[...toParams(applied, undefined)].map(([k, v]) => (
             <input key={k} type="hidden" name={k} value={v} />
           ))}
@@ -283,15 +213,18 @@ function MembersList({ data }: { data: ListData }) {
             className="h-11 md:h-8 w-full rounded-control border border-border bg-surface px-4 md:px-3 text-sm text-text"
           />
         </Form>
-        <FiltersButton count={activeChips.length} onClick={openSheet} />
+        <FiltersButton
+          count={activeChips.length}
+          onClick={openSheet}
+          className="sm:justify-center"
+        />
         <ButtonLink
-          to="/members"
+          to="/members/map"
           variant="outlined"
-          aria-label="Back to the map"
-          className="shrink-0 h-11! w-11! px-0! justify-center md:h-8! md:w-auto! md:px-3!"
+          className="hidden! justify-center sm:inline-flex! sm:h-11! md:h-8!"
         >
           <MapIcon />
-          <span className="hidden md:inline">Map</span>
+          Map
         </ButtonLink>
       </div>
 
@@ -312,7 +245,34 @@ function MembersList({ data }: { data: ListData }) {
         </div>
       )}
 
-      <div className="mb-8" />
+      {activity ? (
+        <>
+          <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-4">
+            <StatTile
+              value={activity.counts.mps}
+              label="MPs"
+              to="/members?house=National+Assembly"
+            />
+            <StatTile
+              value={activity.counts.senators}
+              label="Senators"
+              to="/members?house=Senate"
+            />
+            <StatTile value={CONSTITUENCIES} label="Constituencies" to="/members/map" />
+            <StatTile value={COUNTIES} label="Counties" to="/members/map" />
+          </div>
+          <MemberActivity activity={activity} />
+          <MapInvite />
+          <div className="mt-10 mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-xs font-medium uppercase tracking-widest text-muted">
+              All members
+            </h2>
+            <span className="text-xs text-muted">A to Z</span>
+          </div>
+        </>
+      ) : (
+        <div className="mb-8" />
+      )}
 
       <FilterSheet
         open={sheetOpen}
@@ -457,7 +417,6 @@ function Badge({ label, muted = false }: { label: string; muted?: boolean }) {
 function toParams(values: FilterValues, q: string | undefined) {
   const p = new URLSearchParams({ view: "list" });
   if (values.house) p.set("house", values.house);
-  if (values.sort && values.sort !== "name") p.set("sort", values.sort);
   if (q) p.set("q", q);
   if (values.committee) p.set("committee", values.committee);
   if (values.type) p.set("type", values.type);

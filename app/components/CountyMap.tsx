@@ -388,8 +388,7 @@ export function CountyMap({
           <>
             <h2 className="font-serif text-[22px] leading-tight">Who represents you?</h2>
             <p className="mt-1 text-[13px] leading-normal text-muted">
-              Hover a county to see it, click it to see everyone who represents it. Or search for
-              your constituency above.
+              Hover a county to see it, click it to see everyone who represents it.
             </p>
             <h3 className="mt-4 text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
               All of Kenya
