@@ -3,23 +3,40 @@ import { db } from "~/lib/db.server";
 export type MemberSort = "name" | "most-active" | "least-active" | "most-sponsored";
 export type MemberType = "elected" | "nominated" | "woman-rep";
 
+/* committees is a JSONB array of raw strings scraped from mzalendo. Real
+ * committee seats read like "Member of the Education committee." or
+ * "Chairperson of the Finance and National Planning committee. from June 2024".
+ * The same array also holds schooling, jobs, motions and statements, which
+ * made the filter list 447 "committees". Only strings in the seat pattern
+ * count, and the committee name is the part in the middle (group 3). That
+ * leaves 45 National Assembly and 21 Senate committees. */
+const COMMITTEE_SEAT =
+  "^(a |the )?(member|chair|chairperson|vice[- ]chair|vice[- ]chairperson|ex[- ]officio member) of the (.+?) committee\\.?( from .*)?$";
+const committeeName = (column: ReturnType<typeof db>) =>
+  db`regexp_replace(${column}, ${COMMITTEE_SEAT}, ${"\\3"}, 'i')`;
+
+function committeeFilter(committee: string | undefined) {
+  return committee
+    ? db`AND EXISTS (
+        SELECT 1 FROM jsonb_array_elements_text(m.committees) AS c
+        WHERE c ~* ${COMMITTEE_SEAT} AND ${committeeName(db`c`)} = ${committee}
+      )`
+    : db``;
+}
+
 export async function getCommitteesByHouse(house?: string) {
   const houseFilter = house ? db`AND m.house = ${house}` : db``;
-  // committees is stored as a JSONB array of raw strings scraped from mzalendo,
-  // e.g. ["A member of the Education committee.", "The Chair of the Finance committee."]
-  // jsonb_array_elements_text implicitly lateral-joins each member to their
-  // committees array, producing one row per (member, committee) pair.
-  // normalize_committee strips the surrounding noise ("A member of the", "The Chair of",
-  // trailing "committee.") into a canonical name
+  // jsonb_array_elements_text lateral-joins each member to their committees
+  // array, giving one row per (member, committee) pair.
   return db`
-    SELECT normalize_committee(c) AS name, count(DISTINCT m.id)::int AS members
+    SELECT ${committeeName(db`c`)} AS name, count(DISTINCT m.id)::int AS members
     FROM members m, jsonb_array_elements_text(m.committees) AS c
     WHERE m.parliament = '13th-parliament'
       AND m.committees IS NOT NULL
+      AND c ~* ${COMMITTEE_SEAT}
     ${houseFilter}
-    GROUP BY normalize_committee(c)
-    HAVING normalize_committee(c) <> ''
-    ORDER BY members DESC, normalize_committee(c)
+    GROUP BY 1
+    ORDER BY members DESC, name
   `;
 }
 
@@ -33,9 +50,7 @@ export async function countMembers({
   const searchFilter = q
     ? db`AND (m.name ILIKE ${"%" + q + "%"} OR m.party ILIKE ${"%" + q + "%"} OR m.constituency ILIKE ${"%" + q + "%"} OR m.county ILIKE ${"%" + q + "%"})`
     : db``;
-  const committeeFilter = committee
-    ? db`AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(m.committees) AS c WHERE normalize_committee(c) = ${committee})`
-    : db``;
+  const committeeWhere = committeeFilter(committee);
   const typeFilter =
     memberType === "nominated"
       ? db`AND m.constituency ILIKE ${"nominated%"}`
@@ -47,7 +62,7 @@ export async function countMembers({
   const [r] = await db`
     SELECT count(*)::int AS n FROM members m
     WHERE m.parliament = '13th-parliament'
-    ${houseFilter} ${searchFilter} ${committeeFilter} ${typeFilter}
+    ${houseFilter} ${searchFilter} ${committeeWhere} ${typeFilter}
   `;
   return r.n as number;
 }
@@ -89,14 +104,7 @@ export async function listMembers({
     )
   `
     : db``;
-  const committeeFilter = committee
-    ? db`
-    AND EXISTS (
-      SELECT 1 FROM jsonb_array_elements_text(m.committees) AS c
-      WHERE normalize_committee(c) = ${committee}
-    )
-  `
-    : db``;
+  const committeeWhere = committeeFilter(committee);
   const orderBy =
     sort === "most-active"
       ? db`ORDER BY total_speeches DESC NULLS LAST, m.name`
@@ -121,7 +129,7 @@ export async function listMembers({
     ${houseFilter}
     ${typeFilter}
     ${searchFilter}
-    ${committeeFilter}
+    ${committeeWhere}
     GROUP BY m.id
     ${orderBy}
     LIMIT ${limit + 1} OFFSET ${offset}
@@ -309,4 +317,79 @@ export async function listMembersWithCounty() {
       AND m.standing_end IS NULL
     ORDER BY m.name
   `;
+}
+
+export type ActivityKind = "most-active" | "least-active" | "most-bills";
+
+export type ActivityMember = {
+  id: string;
+  name: string;
+  photoUrl: string | null;
+  party: string | null;
+  house: string;
+  constituency: string | null;
+  county: string | null;
+  speeches: number;
+  bills: number;
+};
+
+export type MemberActivity = {
+  /** All members of the 13th Parliament per House, as on the home page. */
+  counts: { mps: number; senators: number };
+  /** Top 10 per House and ranking. Bills only lists members with at least
+   *  one sponsored bill, so a House with few bills in the data shows fewer. */
+  top: Record<"mps" | "senators", Record<ActivityKind, ActivityMember[]>>;
+  /** How many serving members per House have sponsored a bill. */
+  withBills: { mps: number; senators: number };
+};
+
+/** The "Member activity" section on Members: serving members only, Speakers
+ *  left out. One query for everyone, ranked here, since there are only about
+ *  400 rows. Speeches use the same count as the old "Most active" sort. */
+export async function getMemberActivity(limit = 10): Promise<MemberActivity> {
+  const [rows, [counts]] = await Promise.all([
+    db<ActivityMember[]>`
+      SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
+             coalesce(sum(ss.speech_count), 0)::int AS speeches,
+             (SELECT count(*) FROM bills b WHERE b.sponsor_id = m.id)::int AS bills
+      FROM members m
+      LEFT JOIN speakers sp ON sp.member_id = m.id
+      LEFT JOIN sitting_speakers ss ON ss.speaker_id = sp.id AND ss.active
+      WHERE m.parliament = '13th-parliament'
+        AND m.standing_end IS NULL
+        AND coalesce(m.role, '') !~* 'speaker'
+        AND coalesce(m.constituency, '') !~* 'speaker'
+      GROUP BY m.id
+    `,
+    db<{ mps: number; senators: number }[]>`
+      SELECT count(*) FILTER (WHERE house = 'National Assembly')::int AS mps,
+             count(*) FILTER (WHERE house = 'Senate')::int AS senators
+      FROM members
+      WHERE parliament = '13th-parliament'
+    `,
+  ]);
+
+  const byName = (a: ActivityMember, b: ActivityMember) => a.name.localeCompare(b.name);
+  const rank = (house: string) => {
+    const members = rows.filter((m) => m.house === house);
+    return {
+      "most-active": [...members]
+        .sort((a, b) => b.speeches - a.speeches || byName(a, b))
+        .slice(0, limit),
+      "least-active": [...members]
+        .sort((a, b) => a.speeches - b.speeches || byName(a, b))
+        .slice(0, limit),
+      "most-bills": members
+        .filter((m) => m.bills > 0)
+        .sort((a, b) => b.bills - a.bills || byName(a, b))
+        .slice(0, limit),
+    };
+  };
+  const withBills = (house: string) => rows.filter((m) => m.house === house && m.bills > 0).length;
+
+  return {
+    counts,
+    top: { mps: rank("National Assembly"), senators: rank("Senate") },
+    withBills: { mps: withBills("National Assembly"), senators: withBills("Senate") },
+  };
 }
