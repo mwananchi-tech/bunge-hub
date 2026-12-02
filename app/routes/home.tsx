@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { GlobalSearchButton } from "~/components/GlobalSearchButton";
 import { InfoTooltip } from "~/components/InfoTooltip";
 import { MemberAvatar } from "~/components/MemberAvatar";
-import { openSearch } from "~/components/Nav";
 import { NoVideoThumbnail } from "~/components/NoVideoThumbnail";
 import { PreviewChips, type PreviewItem } from "~/components/PreviewChips";
 import { ButtonLink, buttonClasses } from "~/components/ui/Button";
@@ -92,14 +92,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openSearch}
-          className="order-first mb-8 flex h-11 w-full cursor-pointer items-center gap-2 rounded-control border border-border bg-surface px-4 text-left text-sm text-muted transition-colors hover:border-muted md:order-none md:mb-6 md:h-10"
-        >
-          <SearchIcon />
-          <span className="truncate">Search a member, county, bill or topic</span>
-        </button>
+        <GlobalSearchButton className="order-first mb-8 md:order-none md:mb-6" />
       </div>
 
       {latestSitting && <LatestSittingCard s={latestSitting} />}
@@ -157,21 +150,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
 function formatDate(date: string | Date, options: Intl.DateTimeFormatOptions) {
   return new Date(date).toLocaleDateString("en-KE", options);
-}
-
-function SearchIcon() {
-  return (
-    <svg
-      className="h-4 w-4 shrink-0"
-      fill="none"
-      viewBox="0 0 16 16"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      aria-hidden="true"
-    >
-      <path strokeLinecap="round" d="M6.5 12a5.5 5.5 0 100-11 5.5 5.5 0 000 11zM14 14l-3-3" />
-    </svg>
-  );
 }
 
 function SectionHeader({
