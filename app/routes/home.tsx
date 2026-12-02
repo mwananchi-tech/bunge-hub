@@ -102,8 +102,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-4">
           <StatTile value={stats.mps} label="MPs" to="/members?house=National+Assembly" />
           <StatTile value={stats.senators} label="Senators" to="/members?house=Senate" />
-          <StatTile value={CONSTITUENCIES} label="Constituencies" to="/members/map" />
-          <StatTile value={COUNTIES} label="Counties" to="/members/map" />
+          <StatTile value={CONSTITUENCIES} label="Constituencies" to="/members" />
+          <StatTile value={COUNTIES} label="Counties" to="/members" />
         </div>
         <MostActive mps={topMPs as HomeMember[]} senators={topSenators as HomeMember[]} />
       </section>
