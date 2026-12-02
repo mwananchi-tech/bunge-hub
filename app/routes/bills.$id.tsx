@@ -13,6 +13,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
+import { BillStageBadge, formatStageDate } from "~/components/BillStageBadge";
 import { MarkdownContent } from "~/components/MarkdownContent";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
@@ -209,27 +210,63 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
           /
         </div>
         <h1 className="font-serif text-3xl mb-2">{bill.name}</h1>
-        <div className="flex flex-wrap gap-4 text-sm" style={{ color: "var(--color-muted)" }}>
+        <div className="flex flex-wrap gap-4 text-sm text-muted">
           {bill.billNumber && <span>{bill.billNumber}</span>}
           {bill.year && <span>{bill.year}</span>}
           {bill.sponsor && (
             <span>
               Moved by:{" "}
               {bill.sponsorId ? (
-                <Link
-                  to={`/members/${bill.sponsorId}`}
-                  className="hover:underline"
-                  style={{ color: "var(--color-accent)" }}
-                >
+                <Link to={`/members/${bill.sponsorId}`} className="hover:underline text-accent">
                   {bill.sponsor}
                 </Link>
               ) : (
-                <span style={{ color: "var(--color-text)" }}>{bill.sponsor}</span>
+                <span className="text-text">{bill.sponsor}</span>
               )}
             </span>
           )}
         </div>
       </div>
+
+      {/* Where the bill stands, from mzalendo's tracker. Hansard stops at the
+          last debate, so a bill that passed or lapsed simply stops appearing. */}
+      {(bill.stageKind || (bill.stageHistory?.length ?? 0) > 0) && (
+        <div className="mb-8 rounded-xl border border-border bg-surface p-5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="text-xs font-medium uppercase tracking-widest text-muted">
+              Where the bill stands
+            </span>
+            <BillStageBadge kind={bill.stageKind} stage={bill.stage} date={bill.stageDate} />
+            {bill.trackerUrl && (
+              <a
+                href={bill.trackerUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-muted hover:text-accent"
+              >
+                mzalendo tracker ↗
+              </a>
+            )}
+          </div>
+          {(bill.stageHistory?.length ?? 0) > 1 && (
+            <ol className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-xs">
+              {bill.stageHistory!.map((step, i) => (
+                <li key={`${step.label}-${step.date ?? i}`} className="flex items-center gap-2">
+                  {i > 0 && (
+                    <span aria-hidden="true" className="text-muted">
+                      →
+                    </span>
+                  )}
+                  <span className="text-text">{step.label}</span>
+                  {step.date && (
+                    <span className="tabular-nums text-muted">{formatStageDate(step.date)}</span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
 
       {/* Bill journey AI summary — populated by enrichment pipeline */}
       <div
