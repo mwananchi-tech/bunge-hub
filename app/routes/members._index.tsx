@@ -14,6 +14,7 @@ import { Pagination } from "~/components/Pagination";
 import { ParliamentInfo } from "~/components/ParliamentInfo";
 import { ButtonLink } from "~/components/ui/Button";
 import { formatMemberName } from "~/lib/member-name";
+import { type SeatKind, memberSeat } from "~/lib/member-seat";
 import { fromParam } from "~/lib/navigation";
 import {
   type MemberSort,
@@ -256,6 +257,7 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {members.map((m: any) => {
             const displayName = formatMemberName(m.name);
+            const seat = memberSeat(m);
             return (
               <Link
                 key={m.id}
@@ -288,6 +290,12 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
                       <Badge label={m.standingEnd === "deceased" ? "Deceased" : "Former"} muted />
                     )}
                   </div>
+                  {seat && (
+                    <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs">
+                      <SeatChip kind={seat.kind} label={seat.label} />
+                      {seat.place && <span className="truncate text-text">{seat.place}</span>}
+                    </div>
+                  )}
                   <div className="text-xs mt-0.5 flex items-center justify-between gap-2">
                     <span className="truncate" style={{ color: "var(--color-muted)" }}>
                       {m.party ?? m.house}
@@ -326,6 +334,26 @@ function speakerBadge(role: string | null, constituency: string | null) {
   if (text.includes("deputy speaker")) return <Badge label="Deputy Speaker" />;
   if (text.includes("speaker")) return <Badge label="Speaker" />;
   return null;
+}
+
+/** Seat colours: MP red, Woman Rep green, Senator gold, nominated grey.
+ *  The word is always on the chip, so colour is never the only cue. */
+const SEAT_CHIP: Record<SeatKind, string> = {
+  mp: "border-accent/30 bg-accent-subtle text-accent",
+  "woman-rep": "border-green/30 bg-green-subtle text-green",
+  senator: "border-gold/50 bg-secondary-subtle text-secondary",
+  "nominated-mp": "border-border bg-surface text-muted",
+  "nominated-senator": "border-border bg-surface text-muted",
+};
+
+function SeatChip({ kind, label }: { kind: SeatKind; label: string }) {
+  return (
+    <span
+      className={`inline-flex h-5 shrink-0 items-center rounded-full border px-2 text-[11px] font-medium ${SEAT_CHIP[kind]}`}
+    >
+      {label}
+    </span>
+  );
 }
 
 function MapIcon() {

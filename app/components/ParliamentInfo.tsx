@@ -12,7 +12,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 export type InfoTopic = "members" | "bills" | "topics";
 
 // Seat colours match the planned role chips: MP red, Woman Rep green, Senator gold, nominated grey.
-const GREEN = "#2d6a4f";
+const GREEN = "var(--color-green)";
 const GREY = "color-mix(in srgb, var(--color-muted) 55%, var(--color-bg))";
 
 interface Seat {

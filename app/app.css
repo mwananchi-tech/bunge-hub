@@ -29,6 +29,10 @@
   --color-secondary-subtle: color-mix(in srgb, var(--color-gold) 18%, var(--color-bg));
   --color-secondary-subtle-hover: color-mix(in srgb, var(--color-gold) 30%, var(--color-bg));
 
+  /* Green: only for the Woman Rep seat (role chips, seat bars). Text is 6.6:1 on bg. */
+  --color-green: #2d6a4f;
+  --color-green-subtle: color-mix(in srgb, var(--color-green) 10%, var(--color-bg));
+
   --radius-control: 0.25rem; /* buttons, inputs, pills */
 }
 
@@ -45,6 +49,8 @@
   --color-secondary: #d9b876;
   --color-secondary-subtle: color-mix(in srgb, var(--color-gold) 14%, var(--color-bg));
   --color-secondary-subtle-hover: color-mix(in srgb, var(--color-gold) 24%, var(--color-bg));
+  --color-green: #86c5a1;
+  --color-green-subtle: color-mix(in srgb, var(--color-green) 14%, var(--color-bg));
   color-scheme: dark;
 }
 
