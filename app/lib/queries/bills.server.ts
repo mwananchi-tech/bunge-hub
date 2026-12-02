@@ -1,6 +1,9 @@
+import type { BillStageKind, BillStageStep } from "~/lib/bill-stage";
 import { db } from "~/lib/db.server";
 
 export type BillSort = "recent" | "most-debated" | "most-speeches" | "name";
+
+export type { BillStageKind, BillStageStep };
 
 export type Bill = {
   id: string;
@@ -11,6 +14,11 @@ export type Bill = {
   sponsorId: string | null;
   summary: string | null;
   summaryModel: string | null;
+  trackerUrl: string | null;
+  stage: string | null;
+  stageKind: BillStageKind | null;
+  stageDate: string | null;
+  stageHistory: BillStageStep[] | null;
 };
 
 export type BillJourneySpeaker = {
@@ -44,12 +52,21 @@ export async function listBills({
   q,
   sort = "recent",
   house,
+  status,
   page = 1,
   limit = 40,
-}: { q?: string; sort?: BillSort; house?: string; page?: number; limit?: number } = {}) {
+}: {
+  q?: string;
+  sort?: BillSort;
+  house?: string;
+  status?: BillStageKind;
+  page?: number;
+  limit?: number;
+} = {}) {
   const offset = (page - 1) * limit;
   const searchFilter = q ? db`AND b.name ILIKE ${`%${q}%`}` : db``;
   const houseFilter = house ? db`AND bm.house = ${house}` : db``;
+  const statusFilter = status ? db`AND b.stage_kind = ${status}` : db``;
   const orderBy =
     sort === "most-debated"
       ? db`ORDER BY count(DISTINCT bm.sitting_id) DESC NULLS LAST, b.name`
@@ -60,6 +77,7 @@ export async function listBills({
           : db`ORDER BY max(bm.date) DESC NULLS LAST, b.name`;
   return db`
     SELECT b.id, b.name, b.bill_number, b.year, b.sponsor,
+           b.stage, b.stage_kind, b.stage_date,
            count(DISTINCT bm.sitting_id)::int              AS sittings,
            sum(bm.speech_count)::int                       AS speeches,
            max(bm.date)                                    AS last_activity,
@@ -70,22 +88,48 @@ export async function listBills({
     WHERE TRUE
     ${searchFilter}
     ${houseFilter}
+    ${statusFilter}
     GROUP BY b.id
     ${orderBy}
     LIMIT ${limit + 1} OFFSET ${offset}
   `;
 }
 
-export async function countBills({ q, house }: { q?: string; house?: string } = {}) {
+export async function countBills({
+  q,
+  house,
+  status,
+}: { q?: string; house?: string; status?: BillStageKind } = {}) {
   const searchFilter = q ? db`AND b.name ILIKE ${`%${q}%`}` : db``;
   const houseFilter = house ? db`AND bm.house = ${house}` : db``;
+  const statusFilter = status ? db`AND b.stage_kind = ${status}` : db``;
   const [r] = await db`
     SELECT count(DISTINCT b.id)::int AS n
     FROM bills b
     LEFT JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
-    WHERE TRUE ${searchFilter} ${houseFilter}
+    WHERE TRUE ${searchFilter} ${houseFilter} ${statusFilter}
   `;
   return r.n as number;
+}
+
+/** How many bills fall in each stage bucket, for the filter row. */
+export async function countBillsByStage({ q, house }: { q?: string; house?: string } = {}): Promise<
+  Partial<Record<BillStageKind, number>>
+> {
+  const searchFilter = q ? db`AND b.name ILIKE ${`%${q}%`}` : db``;
+  const houseFilter = house ? db`AND bm.house = ${house}` : db``;
+  const rows = await db<{ stageKind: BillStageKind | null; n: number }[]>`
+    SELECT b.stage_kind, count(DISTINCT b.id)::int AS n
+    FROM bills b
+    LEFT JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
+    WHERE b.stage_kind IS NOT NULL ${searchFilter} ${houseFilter}
+    GROUP BY b.stage_kind
+  `;
+  const counts: Partial<Record<BillStageKind, number>> = {};
+  for (const row of rows) {
+    if (row.stageKind) counts[row.stageKind] = row.n;
+  }
+  return counts;
 }
 
 export async function getBill(id: string) {
