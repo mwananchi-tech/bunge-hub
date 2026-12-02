@@ -293,34 +293,17 @@ export type MapMember = {
    *  term_ended. The map only shows members still serving, since a county
    *  with a by-election replacement would otherwise show two MPs. */
   standingEnd: string | null;
-  billsCount: number;
-  topicsCount: number;
 };
 
 /** All serving members of the current parliament; the members map groups
  *  these client-side. Members whose service ended are excluded so county
- *  counts reflect who represents the seat now. bills_count and
- *  topics_count mirror getMemberBillCount / getMemberTopicCount so the
- *  map's numbers match member profiles. */
+ *  counts reflect who represents the seat now. There are no per-member bill
+ *  or topic counts: those subqueries made this take about 15 seconds, and
+ *  the map only needs to say who represents each county. */
 export async function listMembersWithCounty() {
   return db<MapMember[]>`
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.role,
-           m.constituency, m.county, m.standing_end,
-           (SELECT count(DISTINCT b.id)
-              FROM bill_mention_speakers bms
-              JOIN bill_mentions bm ON bm.id = bms.bill_mention_id
-              JOIN bills b ON b.id = bm.bill_id
-              JOIN speakers sp ON sp.id = bms.speaker_id
-             WHERE sp.member_id = m.id
-               AND bms.active
-               AND bm.active)::int AS bills_count,
-           (SELECT count(*)
-              FROM topic_speakers ts
-              JOIN topics t ON t.id = ts.topic_id
-              JOIN speakers sp ON sp.id = ts.speaker_id
-             WHERE sp.member_id = m.id
-               AND ts.active
-               AND t.active)::int AS topics_count
+           m.constituency, m.county, m.standing_end
     FROM members m
     WHERE m.parliament = '13th-parliament'
       AND m.standing_end IS NULL
