@@ -8,7 +8,6 @@ import {
   type FilterValues,
   FiltersButton,
 } from "~/components/FilterSheet";
-import { GlobalSearchButton } from "~/components/GlobalSearchButton";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { Pagination } from "~/components/Pagination";
 import { ParliamentInfo } from "~/components/ParliamentInfo";
@@ -183,8 +182,6 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
           </span>
         </p>
       </div>
-
-      <GlobalSearchButton label="Search bills, topics and sittings" className="mb-4" />
 
       {/* One search box, one Filters button and Map view. Press Enter to search.
           On phones Map view is a 44px icon so the search box keeps its room. */}

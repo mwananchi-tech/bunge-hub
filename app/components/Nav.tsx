@@ -33,8 +33,10 @@ export function Nav() {
   const location = useLocation();
   const [searchOpen, setSearchOpen] = useState(false);
   const shortcutLabel = useShortcutLabel();
-  // Home and Members have their own search bar in the page, so the header hides its search button there (one search per screen)
-  const pageHasSearch = location.pathname === "/" || location.pathname === "/members";
+  // The home page has its own search bar in the page, so the header hides its
+  // search button there. The members page search box filters members only, so
+  // the header keeps the site-wide one.
+  const pageHasSearch = location.pathname === "/";
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
