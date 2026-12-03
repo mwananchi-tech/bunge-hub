@@ -6,8 +6,10 @@ import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
 import { NoVideoThumbnail } from "~/components/NoVideoThumbnail";
 import { PreviewChips } from "~/components/PreviewChips";
+import { SeatChip } from "~/components/SeatChip";
 import { SittingVideoPlayer, formatTimestamp } from "~/components/SittingVideoPlayer";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { memberSeat } from "~/lib/member-seat";
 import {
   getSittingById,
   getSittingPreviews,
@@ -350,41 +352,50 @@ function ContributorList({
       </div>
 
       <ol className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
-        {shown.map((c, i) => (
-          <li key={c.member.id} className="flex items-center gap-3 py-2">
-            <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted">{i + 1}</span>
-            <Link to={`/members/${c.member.id}`} className="shrink-0">
-              <MemberAvatar
-                name={c.member.name}
-                src={c.member.photo}
-                className="h-9 w-9 rounded-full object-cover border border-border"
-                fallbackClassName="font-serif text-xs font-medium"
-              />
-            </Link>
-            <div className="min-w-0 flex-1">
-              <Link
-                to={`/members/${c.member.id}`}
-                className="block truncate text-sm font-medium text-accent hover:underline"
-              >
-                {c.member.name}
-              </Link>
-              {c.member.party && (
-                <div className="truncate text-xs text-muted">{c.member.party}</div>
-              )}
-              {/* Bar: share of words compared with the top speaker */}
-              <div className="mt-1.5 h-1 rounded-full bg-surface">
-                <div
-                  className="h-1 rounded-full bg-accent"
-                  style={{ width: `${Math.max(4, (c.words / maxWords) * 100)}%` }}
+        {shown.map((c, i) => {
+          const seat = memberSeat(c.member);
+          return (
+            <li key={c.member.id} className="flex items-center gap-3 py-2">
+              <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted">
+                {i + 1}
+              </span>
+              <Link to={`/members/${c.member.id}`} className="shrink-0">
+                <MemberAvatar
+                  name={c.member.name}
+                  src={c.member.photo}
+                  className="h-9 w-9 rounded-full object-cover border border-border"
+                  fallbackClassName="font-serif text-xs font-medium"
                 />
+              </Link>
+              <div className="min-w-0 flex-1">
+                <Link
+                  to={`/members/${c.member.id}`}
+                  className="block truncate text-sm font-medium text-accent hover:underline"
+                >
+                  {c.member.name}
+                </Link>
+                {seat && (
+                  <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs">
+                    <SeatChip kind={seat.kind} label={seat.label} />
+                    {seat.place && <span className="truncate text-text">{seat.place}</span>}
+                  </div>
+                )}
+                {/* Bar: share of words compared with the top speaker */}
+                <div className="mt-1.5 h-1 rounded-full bg-surface">
+                  <div
+                    className="h-1 rounded-full bg-accent"
+                    style={{ width: `${Math.max(4, (c.words / maxWords) * 100)}%` }}
+                  />
+                </div>
+                <div className="mt-1 truncate text-xs tabular-nums text-muted">
+                  {c.words.toLocaleString("en-KE")} words · spoke {c.turns}{" "}
+                  {c.turns === 1 ? "time" : "times"}
+                  {c.member.party && ` · ${c.member.party}`}
+                </div>
               </div>
-              <div className="mt-1 text-xs tabular-nums text-muted">
-                {c.words.toLocaleString("en-KE")} words · spoke {c.turns}{" "}
-                {c.turns === 1 ? "time" : "times"}
-              </div>
-            </div>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ol>
 
       {ranked.length > TOP_COUNT && (

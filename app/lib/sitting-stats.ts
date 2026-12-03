@@ -11,6 +11,10 @@ export type SpeakerMember = {
   name: string;
   photo: string | null;
   party: string | null;
+  /** For the seat chip and place line ("MP · Kibra, Nairobi") */
+  house: string | null;
+  constituency: string | null;
+  county: string | null;
 };
 export type SpeakerMap = Record<string, SpeakerMember | undefined>;
 

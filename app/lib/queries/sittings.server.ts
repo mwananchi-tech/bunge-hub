@@ -156,11 +156,15 @@ export async function getSpeakerMembers(sittingId: string) {
         memberName: string;
         memberPhoto: string | null;
         memberParty: string | null;
+        memberHouse: string | null;
+        memberConstituency: string | null;
+        memberCounty: string | null;
       }[]
     >`
     SELECT sp.url AS speaker_url, sp.name AS speaker_name, m.id AS member_id,
            m.name AS member_name, m.photo_url AS member_photo,
-           m.party AS member_party
+           m.party AS member_party, m.house AS member_house,
+           m.constituency AS member_constituency, m.county AS member_county
     FROM sitting_speakers ss
     JOIN speakers sp ON sp.id = ss.speaker_id
     JOIN members m ON m.id = sp.member_id
@@ -174,6 +178,9 @@ export async function getSpeakerMembers(sittingId: string) {
           name: r.memberName,
           photo: r.memberPhoto,
           party: r.memberParty,
+          house: r.memberHouse,
+          constituency: r.memberConstituency,
+          county: r.memberCounty,
         };
         return [
           [`name:${r.speakerName}`, member],
