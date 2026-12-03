@@ -11,7 +11,7 @@ export async function getHomeStats() {
         WHERE parliament = '13th-parliament' AND house = 'National Assembly')::int AS mps,
       (SELECT count(*) FROM members
         WHERE parliament = '13th-parliament' AND house = 'Senate')::int  AS senators,
-      (SELECT count(*) FROM bills WHERE sponsor_id IS NOT NULL)::int     AS bills,
+      (SELECT count(*) FROM bills)::int                                  AS bills,
       (SELECT count(*) FROM topics WHERE active)::int                    AS topics
   `;
     return counts;
