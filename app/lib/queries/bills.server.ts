@@ -19,6 +19,10 @@ export type Bill = {
   stageKind: BillStageKind | null;
   stageDate: string | null;
   stageHistory: BillStageStep[] | null;
+  /** The parliament.go.ke file mzalendo read the record from. */
+  documentUrl: string | null;
+  /** `bill` for the bill's own text, `tracker` for the Bills Tracker PDF. */
+  documentKind: "bill" | "tracker" | null;
 };
 
 export type BillJourneySpeaker = {

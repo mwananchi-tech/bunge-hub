@@ -225,6 +225,16 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
               )}
             </span>
           )}
+          {bill.documentUrl && (
+            <a
+              href={bill.documentUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:underline text-accent"
+            >
+              {bill.documentKind === "tracker" ? "Bills Tracker (PDF) ↗" : "Read the bill (PDF) ↗"}
+            </a>
+          )}
         </div>
       </div>
 
