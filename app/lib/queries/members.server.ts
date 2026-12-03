@@ -1,17 +1,19 @@
+import { TTL, cached } from "~/lib/cache.server";
 import { db } from "~/lib/db.server";
 
 export type MemberSort = "name" | "most-active" | "least-active" | "most-sponsored";
 export type MemberType = "elected" | "nominated" | "woman-rep";
 
 export async function getCommitteesByHouse(house?: string) {
-  const houseFilter = house ? db`AND m.house = ${house}` : db``;
-  // committees is stored as a JSONB array of raw strings scraped from mzalendo,
-  // e.g. ["A member of the Education committee.", "The Chair of the Finance committee."]
-  // jsonb_array_elements_text implicitly lateral-joins each member to their
-  // committees array, producing one row per (member, committee) pair.
-  // normalize_committee strips the surrounding noise ("A member of the", "The Chair of",
-  // trailing "committee.") into a canonical name
-  return db`
+  return cached("members.getCommitteesByHouse", { house }, TTL.list, async () => {
+    const houseFilter = house ? db`AND m.house = ${house}` : db``;
+    // committees is stored as a JSONB array of raw strings scraped from mzalendo,
+    // e.g. ["A member of the Education committee.", "The Chair of the Finance committee."]
+    // jsonb_array_elements_text implicitly lateral-joins each member to their
+    // committees array, producing one row per (member, committee) pair.
+    // normalize_committee strips the surrounding noise ("A member of the", "The Chair of",
+    // trailing "committee.") into a canonical name
+    return db`
     SELECT normalize_committee(c) AS name, count(DISTINCT m.id)::int AS members
     FROM members m, jsonb_array_elements_text(m.committees) AS c
     WHERE m.parliament = '13th-parliament'
@@ -21,6 +23,7 @@ export async function getCommitteesByHouse(house?: string) {
     HAVING normalize_committee(c) <> ''
     ORDER BY members DESC, normalize_committee(c)
   `;
+  });
 }
 
 export async function countMembers({
@@ -29,27 +32,29 @@ export async function countMembers({
   committee,
   memberType,
 }: { house?: string; q?: string; committee?: string; memberType?: MemberType } = {}) {
-  const houseFilter = house ? db`AND m.house = ${house}` : db``;
-  const searchFilter = q
-    ? db`AND (m.name ILIKE ${"%" + q + "%"} OR m.party ILIKE ${"%" + q + "%"} OR m.constituency ILIKE ${"%" + q + "%"} OR m.county ILIKE ${"%" + q + "%"})`
-    : db``;
-  const committeeFilter = committee
-    ? db`AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(m.committees) AS c WHERE normalize_committee(c) = ${committee})`
-    : db``;
-  const typeFilter =
-    memberType === "nominated"
-      ? db`AND m.constituency ILIKE ${"nominated%"}`
-      : memberType === "woman-rep"
-        ? db`AND m.constituency ILIKE ${"Woman Representative%"}`
-        : memberType === "elected"
-          ? db`AND m.constituency NOT ILIKE ${"nominated%"} AND (m.constituency NOT ILIKE ${"Woman Representative%"} OR m.constituency IS NULL)`
-          : db``;
-  const [r] = await db`
+  return cached("members.countMembers", { house, q, committee, memberType }, TTL.list, async () => {
+    const houseFilter = house ? db`AND m.house = ${house}` : db``;
+    const searchFilter = q
+      ? db`AND (m.name ILIKE ${"%" + q + "%"} OR m.party ILIKE ${"%" + q + "%"} OR m.constituency ILIKE ${"%" + q + "%"} OR m.county ILIKE ${"%" + q + "%"})`
+      : db``;
+    const committeeFilter = committee
+      ? db`AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(m.committees) AS c WHERE normalize_committee(c) = ${committee})`
+      : db``;
+    const typeFilter =
+      memberType === "nominated"
+        ? db`AND m.constituency ILIKE ${"nominated%"}`
+        : memberType === "woman-rep"
+          ? db`AND m.constituency ILIKE ${"Woman Representative%"}`
+          : memberType === "elected"
+            ? db`AND m.constituency NOT ILIKE ${"nominated%"} AND (m.constituency NOT ILIKE ${"Woman Representative%"} OR m.constituency IS NULL)`
+            : db``;
+    const [r] = await db`
     SELECT count(*)::int AS n FROM members m
     WHERE m.parliament = '13th-parliament'
     ${houseFilter} ${searchFilter} ${committeeFilter} ${typeFilter}
   `;
-  return r.n as number;
+    return r.n as number;
+  });
 }
 
 export async function listMembers({
@@ -69,18 +74,23 @@ export async function listMembers({
   page?: number;
   limit?: number;
 } = {}) {
-  const offset = (page - 1) * limit;
-  const houseFilter = house ? db`AND m.house = ${house}` : db``;
-  const typeFilter =
-    memberType === "nominated"
-      ? db`AND m.constituency ILIKE ${"nominated%"}`
-      : memberType === "woman-rep"
-        ? db`AND m.constituency ILIKE ${"Woman Representative%"}`
-        : memberType === "elected"
-          ? db`AND m.constituency NOT ILIKE ${"nominated%"} AND (m.constituency NOT ILIKE ${"Woman Representative%"} OR m.constituency IS NULL)`
-          : db``;
-  const searchFilter = q
-    ? db`
+  return cached(
+    "members.listMembers",
+    { house, sort, q, committee, memberType, page, limit },
+    TTL.list,
+    async () => {
+      const offset = (page - 1) * limit;
+      const houseFilter = house ? db`AND m.house = ${house}` : db``;
+      const typeFilter =
+        memberType === "nominated"
+          ? db`AND m.constituency ILIKE ${"nominated%"}`
+          : memberType === "woman-rep"
+            ? db`AND m.constituency ILIKE ${"Woman Representative%"}`
+            : memberType === "elected"
+              ? db`AND m.constituency NOT ILIKE ${"nominated%"} AND (m.constituency NOT ILIKE ${"Woman Representative%"} OR m.constituency IS NULL)`
+              : db``;
+      const searchFilter = q
+        ? db`
     AND (
       m.name         ILIKE ${"%" + q + "%"} OR
       m.party        ILIKE ${"%" + q + "%"} OR
@@ -88,28 +98,28 @@ export async function listMembers({
       m.county       ILIKE ${"%" + q + "%"}
     )
   `
-    : db``;
-  const committeeFilter = committee
-    ? db`
+        : db``;
+      const committeeFilter = committee
+        ? db`
     AND EXISTS (
       SELECT 1 FROM jsonb_array_elements_text(m.committees) AS c
       WHERE normalize_committee(c) = ${committee}
     )
   `
-    : db``;
-  const orderBy =
-    sort === "most-active"
-      ? db`ORDER BY total_speeches DESC NULLS LAST, m.name`
-      : sort === "least-active"
-        ? db`ORDER BY total_speeches ASC  NULLS LAST, m.name`
-        : sort === "most-sponsored"
-          ? db`ORDER BY bills_sponsored DESC NULLS LAST, m.name`
-          : db`ORDER BY m.name`;
+        : db``;
+      const orderBy =
+        sort === "most-active"
+          ? db`ORDER BY total_speeches DESC NULLS LAST, m.name`
+          : sort === "least-active"
+            ? db`ORDER BY total_speeches ASC  NULLS LAST, m.name`
+            : sort === "most-sponsored"
+              ? db`ORDER BY bills_sponsored DESC NULLS LAST, m.name`
+              : db`ORDER BY m.name`;
 
-  // bills_sponsored uses a correlated subquery rather than a LEFT JOIN to avoid
-  // multiplying sitting_speakers rows. Joining bills directly inflates speech counts
-  // because each bill adds rows to the aggregate.
-  return db`
+      // bills_sponsored uses a correlated subquery rather than a LEFT JOIN to avoid
+      // multiplying sitting_speakers rows. Joining bills directly inflates speech counts
+      // because each bill adds rows to the aggregate.
+      return db`
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
            m.role, m.speeches_total, m.bills_total, m.standing_end,
            coalesce(sum(ss.speech_count), 0)::int                     AS total_speeches,
@@ -126,10 +136,13 @@ export async function listMembers({
     ${orderBy}
     LIMIT ${limit + 1} OFFSET ${offset}
   `;
+    }
+  );
 }
 
 export async function getMemberById(id: string) {
-  const [m] = await db`
+  return cached("members.getMemberById", { id }, TTL.detail, async () => {
+    const [m] = await db`
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
            m.biography, m.positions, m.committees,
            m.speeches_total, m.bills_total, m.speeches_last_year,
@@ -146,7 +159,8 @@ export async function getMemberById(id: string) {
     ) source ON TRUE
     WHERE m.id = ${id}
   `;
-  return m ?? null;
+    return m ?? null;
+  });
 }
 
 export async function resolveLegacyMemberSlug(slug: string) {
@@ -171,10 +185,11 @@ export async function resolveLegacyMemberSlug(slug: string) {
 }
 
 export async function getMemberBills(memberId: string, page = 1, limit = 20) {
-  const offset = (page - 1) * limit;
-  // Groups by bill rather than by mention so a member who spoke at multiple stages
-  // of the same bill gets one row with cumulative speech count and all distinct stages.
-  return db`
+  return cached("members.getMemberBills", { memberId, page, limit }, TTL.detail, async () => {
+    const offset = (page - 1) * limit;
+    // Groups by bill rather than by mention so a member who spoke at multiple stages
+    // of the same bill gets one row with cumulative speech count and all distinct stages.
+    return db`
     SELECT b.id, b.name, b.bill_number, b.year,
            count(DISTINCT bms.bill_mention_id)::int        AS segments,
            sum(bms.speech_count)::int                      AS speeches,
@@ -193,17 +208,19 @@ export async function getMemberBills(memberId: string, page = 1, limit = 20) {
     ORDER BY last_seen DESC, speeches DESC
     LIMIT ${limit + 1} OFFSET ${offset}
   `;
+  });
 }
 
 export async function getMemberTopics(memberId: string, page = 1, limit = 30) {
-  const offset = (page - 1) * limit;
-  // GROUP BY (title, section_type, date, house) rather than topic id to collapse two
-  // classes of duplicates at read time without touching the underlying data:
-  // 1. A member may have multiple speaker rows (name variants) all linked to the same topic.
-  // 2. mzalendo occasionally publishes the same sitting under two different URLs, producing
-  //    two topic records with identical content but different UUIDs. min(t.id::text)::uuid
-  //    picks one canonical id for navigation; max() picks the best available summary.
-  return db`
+  return cached("members.getMemberTopics", { memberId, page, limit }, TTL.detail, async () => {
+    const offset = (page - 1) * limit;
+    // GROUP BY (title, section_type, date, house) rather than topic id to collapse two
+    // classes of duplicates at read time without touching the underlying data:
+    // 1. A member may have multiple speaker rows (name variants) all linked to the same topic.
+    // 2. mzalendo occasionally publishes the same sitting under two different URLs, producing
+    //    two topic records with identical content but different UUIDs. min(t.id::text)::uuid
+    //    picks one canonical id for navigation; max() picks the best available summary.
+    return db`
     SELECT min(t.id::text)::uuid AS id, t.title, t.section_type,
            max(ts.speech_count) AS speech_count,
            max(ts.summary)      AS summary,
@@ -219,10 +236,12 @@ export async function getMemberTopics(memberId: string, page = 1, limit = 30) {
     ORDER BY s.date DESC
     LIMIT ${limit + 1} OFFSET ${offset}
   `;
+  });
 }
 
 export async function getMemberSponsoredBills(memberId: string) {
-  return db`
+  return cached("members.getMemberSponsoredBills", { memberId }, TTL.detail, async () => {
+    return db`
     SELECT b.id, b.name, b.bill_number, b.year,
            count(DISTINCT bm.sitting_id)::int  AS sittings,
            array_agg(DISTINCT bm.stage)
@@ -235,10 +254,12 @@ export async function getMemberSponsoredBills(memberId: string) {
     GROUP BY b.id
     ORDER BY max(bm.date) DESC NULLS LAST, b.name
   `;
+  });
 }
 
 export async function getMemberBillCount(memberId: string) {
-  const [r] = await db`
+  return cached("members.getMemberBillCount", { memberId }, TTL.detail, async () => {
+    const [r] = await db`
     SELECT count(DISTINCT b.id)::int AS count
     FROM bill_mention_speakers bms
     JOIN bill_mentions bm ON bm.id = bms.bill_mention_id
@@ -248,11 +269,13 @@ export async function getMemberBillCount(memberId: string) {
       AND bms.active
       AND bm.active
   `;
-  return r.count as number;
+    return r.count as number;
+  });
 }
 
 export async function getMemberTopicCount(memberId: string) {
-  const [r] = await db`
+  return cached("members.getMemberTopicCount", { memberId }, TTL.detail, async () => {
+    const [r] = await db`
     SELECT count(*)::int AS count
     FROM topic_speakers ts
     JOIN topics t ON t.id = ts.topic_id
@@ -261,11 +284,13 @@ export async function getMemberTopicCount(memberId: string) {
       AND ts.active
       AND t.active
   `;
-  return r.count as number;
+    return r.count as number;
+  });
 }
 
 export async function getMemberStats(memberId: string) {
-  const [stats] = await db`
+  return cached("members.getMemberStats", { memberId }, TTL.detail, async () => {
+    const [stats] = await db`
     SELECT
       count(DISTINCT ss.sitting_id)::int AS sittings_attended,
       sum(ss.speech_count)::int          AS total_speeches
@@ -274,7 +299,8 @@ export async function getMemberStats(memberId: string) {
     WHERE sp.member_id = ${memberId}
       AND ss.active
   `;
-  return stats;
+    return stats;
+  });
 }
 
 export type MapMember = {
@@ -303,7 +329,8 @@ export type MapMember = {
  *  topics_count mirror getMemberBillCount / getMemberTopicCount so the
  *  map's numbers match member profiles. */
 export async function listMembersWithCounty() {
-  return db<MapMember[]>`
+  return cached("members.listMembersWithCounty", null, TTL.list, async () => {
+    return db<MapMember[]>`
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.role,
            m.constituency, m.county, m.standing_end,
            (SELECT count(DISTINCT b.id)
@@ -326,4 +353,5 @@ export async function listMembersWithCounty() {
       AND m.standing_end IS NULL
     ORDER BY m.name
   `;
+  });
 }
