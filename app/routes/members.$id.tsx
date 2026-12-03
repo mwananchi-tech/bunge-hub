@@ -292,27 +292,29 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
         </div>
       )}
 
-      {/* Tabs: URL-driven so pagination is preserved on tab switch */}
-      <div className="flex gap-1 mb-6" style={{ borderBottom: "1px solid var(--color-border)" }}>
-        {(
-          [
-            ["sponsored", `Sponsored (${sponsored.length})`],
-            ["bills", `Bill Debates (${billCount.toLocaleString()})`],
-            ["topics", `Topics (${topicCount.toLocaleString()})`],
-          ] as [string, string][]
-        ).map(([t, label]) => (
-          <Link
-            key={t}
-            to={`?tab=${t}`}
-            className="px-4 py-2.5 text-sm font-medium -mb-px border-b-2 transition-colors"
-            style={{
-              borderColor: tab === t ? "var(--color-accent)" : "transparent",
-              color: tab === t ? "var(--color-accent)" : "var(--color-muted)",
-            }}
-          >
-            {label}
-          </Link>
-        ))}
+      {/* Tabs: URL-driven so pagination is preserved on tab switch. On narrow
+          screens they scroll sideways; the inner row carries the hairline so
+          the active tab's underline is not clipped by the scroll box. */}
+      <div className="mb-6 overflow-x-auto">
+        <div className="flex w-max min-w-full gap-1 border-b border-border">
+          {(
+            [
+              ["sponsored", `Sponsored (${sponsored.length})`],
+              ["bills", `Bill Debates (${billCount.toLocaleString()})`],
+              ["topics", `Topics (${topicCount.toLocaleString()})`],
+            ] as [string, string][]
+          ).map(([t, label]) => (
+            <Link
+              key={t}
+              to={`?tab=${t}`}
+              className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+                tab === t ? "border-accent text-accent" : "border-transparent text-muted"
+              }`}
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
       </div>
 
       {/* Sponsored bills */}
