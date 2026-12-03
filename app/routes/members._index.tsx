@@ -35,6 +35,13 @@ const COUNTIES = 47;
 
 const LIMIT = 36;
 
+const SORT_OPTIONS = [
+  { value: "name", label: "A to Z" },
+  { value: "most-active", label: "Most active" },
+  { value: "least-active", label: "Least active" },
+  { value: "most-sponsored", label: "Most bills sponsored" },
+];
+
 /** Any of these in the URL means the visitor is searching, filtering or
  *  paging, so the page shows just the member cards. Without them it is the
  *  landing view: the numbers, Member activity and the map card come first.
@@ -108,8 +115,8 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
   } = loaderData;
   const [sheetOpen, setSheetOpen] = useState(false);
   const navigate = useNavigate();
-  // Ranking lives in Member activity now, so the sheet only filters.
   const applied: FilterValues = {
+    sort,
     house: house ?? "",
     type: memberType ?? "",
     committee: committee ?? "",
@@ -130,6 +137,7 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
   const draftCount = previewList?.totalCount;
 
   const groups: FilterSheetGroup[] = [
+    { key: "sort", label: "Sort by", defaultValue: "name", options: SORT_OPTIONS },
     {
       key: "house",
       label: "House",
@@ -416,6 +424,7 @@ function Badge({ label, muted = false }: { label: string; muted?: boolean }) {
  *  instead of falling back to the map. */
 function toParams(values: FilterValues, q: string | undefined) {
   const p = new URLSearchParams({ view: "list" });
+  if (values.sort && values.sort !== "name") p.set("sort", values.sort);
   if (values.house) p.set("house", values.house);
   if (q) p.set("q", q);
   if (values.committee) p.set("committee", values.committee);
