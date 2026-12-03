@@ -21,8 +21,10 @@ export async function search(query: string, perType = 20): Promise<SearchResult[
   // - Bills: full-text search via websearch_to_tsquery with ILIKE fallback for short
   //   queries that don't produce valid tsquery tokens. ts_rank scores the results.
   // - Topics: same full-text + ILIKE approach as bills.
-  // All three branches produce the same column shape so ORDER BY score DESC applies
-  // uniformly across types. Requires pg_trgm extension for member matching.
+  // All three branches produce the same column shape. Bills and topics are ordered
+  // newest first (last debate date, sitting date), with score breaking ties; members
+  // have no date (recency is NULL) and stay ordered by score. Requires pg_trgm
+  // extension for member matching.
   return db<SearchResult[]>`
     WITH results AS (
       SELECT 'member'::text                                                  AS type,
@@ -37,7 +39,8 @@ export async function search(query: string, perType = 20): Promise<SearchResult[
                similarity(${query}, coalesce(m.constituency, '')),
                word_similarity(${query}, coalesce(m.county, '')),
                similarity(${query}, coalesce(m.county, ''))
-             )::float AS score
+             )::float AS score,
+             NULL::date AS recency
       FROM members m
       WHERE m.name %>> ${query}
          OR m.name ILIKE ${"%" + query + "%"}
@@ -49,10 +52,17 @@ export async function search(query: string, perType = 20): Promise<SearchResult[
       SELECT 'bill'::text,
              b.id::text,
              b.name,
-             coalesce(b.bill_number, '') || coalesce(' · ' || b.year::text, ''),
+             coalesce(b.bill_number, b.year::text, '')
+               || coalesce(' · last debated ' || to_char(last.date, 'DD Mon YYYY'), ''),
              '/bills/' || b.id::text,
-             ts_rank(to_tsvector('english', b.name), websearch_to_tsquery('english', ${query}))::float
+             ts_rank(to_tsvector('english', b.name), websearch_to_tsquery('english', ${query}))::float,
+             last.date
       FROM bills b
+      LEFT JOIN LATERAL (
+        SELECT max(bm.date)::date AS date
+        FROM bill_mentions bm
+        WHERE bm.bill_id = b.id AND bm.active
+      ) last ON TRUE
       WHERE to_tsvector('english', b.name) @@ websearch_to_tsquery('english', ${query})
          OR b.name ILIKE ${"%" + query + "%"}
          OR b.bill_number ILIKE ${"%" + query + "%"}
@@ -64,7 +74,8 @@ export async function search(query: string, perType = 20): Promise<SearchResult[
              t.title,
              t.section_type || ' · ' || to_char(s.date, 'DD Mon YYYY'),
              '/topics/' || t.id::text,
-             ts_rank(to_tsvector('english', t.title), websearch_to_tsquery('english', ${query}))::float
+             ts_rank(to_tsvector('english', t.title), websearch_to_tsquery('english', ${query}))::float,
+             s.date::date
       FROM topics t
       JOIN sittings s ON s.id = t.sitting_id
       WHERE t.active
@@ -74,11 +85,13 @@ export async function search(query: string, perType = 20): Promise<SearchResult[
     SELECT type, id, title, subtitle, url_path, score, total
     FROM (
       SELECT r.*,
-             row_number() OVER (PARTITION BY r.type ORDER BY r.score DESC) AS rank,
+             row_number() OVER (
+               PARTITION BY r.type ORDER BY r.recency DESC NULLS LAST, r.score DESC
+             ) AS rank,
              count(*) OVER (PARTITION BY r.type)::int                      AS total
       FROM results r
     ) ranked
     WHERE rank <= ${perType}
-    ORDER BY score DESC
+    ORDER BY type, rank
   `;
 }
