@@ -75,13 +75,21 @@ export function AppliedChip({ label, onRemove }: { label: string; onRemove: () =
 }
 
 /** The Filters button. The badge shows how many filters are on. */
-export function FiltersButton({ count, onClick }: { count: number; onClick: () => void }) {
+export function FiltersButton({
+  count,
+  onClick,
+  className = "",
+}: {
+  count: number;
+  onClick: () => void;
+  className?: string;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-haspopup="dialog"
-      className="inline-flex h-11 md:h-8 shrink-0 items-center gap-2 rounded-control border border-border bg-bg px-4 md:px-3 text-sm font-medium text-text cursor-pointer hover:border-muted"
+      className={`inline-flex h-11 md:h-8 shrink-0 items-center gap-2 rounded-control border border-border bg-bg px-4 md:px-3 text-sm font-medium text-text cursor-pointer hover:border-muted ${className}`}
     >
       <svg
         className="size-3.5"
