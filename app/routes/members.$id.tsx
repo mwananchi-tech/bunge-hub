@@ -297,7 +297,7 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
         {(
           [
             ["sponsored", `Sponsored (${sponsored.length})`],
-            ["bills", `Debates (${billCount.toLocaleString()})`],
+            ["bills", `Bill Debates (${billCount.toLocaleString()})`],
             ["topics", `Topics (${topicCount.toLocaleString()})`],
           ] as [string, string][]
         ).map(([t, label]) => (
