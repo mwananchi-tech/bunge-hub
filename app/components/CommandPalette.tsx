@@ -43,6 +43,21 @@ export function CommandPalette({ open, onClose }: Props) {
     }
   }, [open]);
 
+  // Lock the page behind the palette so scrolling the results (or the backdrop)
+  // never moves it. Padding stands in for the scrollbar so the layout does not jump.
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    const { overflow, paddingRight } = root.style;
+    const scrollbar = window.innerWidth - root.clientWidth;
+    root.style.overflow = "hidden";
+    if (scrollbar > 0) root.style.paddingRight = `${scrollbar}px`;
+    return () => {
+      root.style.overflow = overflow;
+      root.style.paddingRight = paddingRight;
+    };
+  }, [open]);
+
   // Close on Escape
   useEffect(() => {
     if (!open) return;
@@ -204,7 +219,7 @@ export function CommandPalette({ open, onClose }: Props) {
 
         {/* Results */}
         {results.length > 0 && (
-          <div className="max-h-96 overflow-y-auto py-2">
+          <div className="max-h-96 overflow-y-auto overscroll-contain py-2">
             {groups.map(({ type, items }) => (
               <div key={type}>
                 {tab === "all" && (
@@ -256,7 +271,8 @@ export function CommandPalette({ open, onClose }: Props) {
             ))}
             {tab !== "all" && totals[tab] > byType[tab].length && (
               <p className="px-4 pt-2 pb-1 text-xs text-muted">
-                Showing the top {byType[tab].length} of {totals[tab]}. Add a word to narrow it down.
+                Showing the {tab === "member" ? "top" : "latest"} {byType[tab].length} of{" "}
+                {totals[tab]}. Add a word to narrow it down.
               </p>
             )}
           </div>
