@@ -1,11 +1,14 @@
+import { TTL, cached } from "~/lib/cache.server";
 import { db } from "~/lib/db.server";
 
 export async function countSittings({ house, year }: { house?: string; year?: number } = {}) {
-  const houseFilter = house ? db`AND house = ${house}` : db``;
-  const yearFilter = year ? db`AND EXTRACT(YEAR FROM date) = ${year}` : db``;
-  const [r] =
-    await db`SELECT count(*)::int AS n FROM sittings WHERE TRUE ${houseFilter} ${yearFilter}`;
-  return r.n as number;
+  return cached("sittings.countSittings", { house, year }, TTL.list, async () => {
+    const houseFilter = house ? db`AND house = ${house}` : db``;
+    const yearFilter = year ? db`AND EXTRACT(YEAR FROM date) = ${year}` : db``;
+    const [r] =
+      await db`SELECT count(*)::int AS n FROM sittings WHERE TRUE ${houseFilter} ${yearFilter}`;
+    return r.n as number;
+  });
 }
 
 export async function listSittings({
@@ -14,10 +17,11 @@ export async function listSittings({
   page = 1,
   limit = 40,
 }: { house?: string; year?: number; page?: number; limit?: number } = {}) {
-  const offset = (page - 1) * limit;
-  const houseFilter = house ? db`AND s.house = ${house}` : db``;
-  const yearFilter = year ? db`AND EXTRACT(YEAR FROM s.date) = ${year}` : db``;
-  return db`
+  return cached("sittings.listSittings", { house, year, page, limit }, TTL.list, async () => {
+    const offset = (page - 1) * limit;
+    const houseFilter = house ? db`AND s.house = ${house}` : db``;
+    const yearFilter = year ? db`AND EXTRACT(YEAR FROM s.date) = ${year}` : db``;
+    return db`
     SELECT s.id, s.url, s.date, s.house, s.session_type,
            coalesce(s.generated_summary, s.summary) AS summary, s.pdf_url, s.youtube_url,
            coalesce(source.source_url, s.url) AS source_url,
@@ -72,10 +76,12 @@ export async function listSittings({
     ORDER BY s.date DESC
     LIMIT ${limit + 1} OFFSET ${offset}
   `;
+  });
 }
 
 export async function getSittingById(id: string) {
-  const [sitting] = await db`
+  return cached("sittings.getSittingById", { id }, TTL.detail, async () => {
+    const [sitting] = await db`
     SELECT s.id, s.url, s.date, s.house, s.session_type, s.summary,
            s.generated_summary, s.generated_summary_model, s.sentiment,
            s.source, s.pdf_url, s.raw_json, s.youtube_url,
@@ -92,17 +98,19 @@ export async function getSittingById(id: string) {
     ) source ON TRUE
     WHERE s.id = ${id}
   `;
-  return sitting ?? null;
+    return sitting ?? null;
+  });
 }
 
 // Bills and topics discussed in one sitting (same rules as the list previews, no limit).
 export async function getSittingPreviews(sittingId: string) {
-  const [row] = await db<
-    {
-      bills: { id: string; name: string }[];
-      topics: { id: string; title: string }[];
-    }[]
-  >`
+  return cached("sittings.getSittingPreviews", { sittingId }, TTL.detail, async () => {
+    const [row] = await db<
+      {
+        bills: { id: string; name: string }[];
+        topics: { id: string; title: string }[];
+      }[]
+    >`
     SELECT
       coalesce((
         SELECT json_agg(json_build_object('id', x.id, 'name', x.name) ORDER BY x.last_date DESC, x.name)
@@ -120,7 +128,8 @@ export async function getSittingPreviews(sittingId: string) {
         WHERE t.sitting_id = ${sittingId} AND t.active
       ), '[]'::json) AS topics
   `;
-  return row ?? { bills: [], topics: [] };
+    return row ?? { bills: [], topics: [] };
+  });
 }
 
 export async function resolveLegacySittingSuffix(suffix: string) {
@@ -138,19 +147,20 @@ export async function resolveLegacySittingSuffix(suffix: string) {
 
 // Returns transcript speaker identifiers mapped to canonical member identities.
 export async function getSpeakerMembers(sittingId: string) {
-  const rows = await db<
-    {
-      speakerUrl: string | null;
-      speakerName: string;
-      memberId: string;
-      memberName: string;
-      memberPhoto: string | null;
-      memberParty: string | null;
-      memberHouse: string | null;
-      memberConstituency: string | null;
-      memberCounty: string | null;
-    }[]
-  >`
+  return cached("sittings.getSpeakerMembers", { sittingId }, TTL.detail, async () => {
+    const rows = await db<
+      {
+        speakerUrl: string | null;
+        speakerName: string;
+        memberId: string;
+        memberName: string;
+        memberPhoto: string | null;
+        memberParty: string | null;
+        memberHouse: string | null;
+        memberConstituency: string | null;
+        memberCounty: string | null;
+      }[]
+    >`
     SELECT sp.url AS speaker_url, sp.name AS speaker_name, m.id AS member_id,
            m.name AS member_name, m.photo_url AS member_photo,
            m.party AS member_party, m.house AS member_house,
@@ -161,23 +171,24 @@ export async function getSpeakerMembers(sittingId: string) {
     WHERE ss.sitting_id = ${sittingId}
       AND ss.active
   `;
-  return Object.fromEntries(
-    rows.flatMap((r) => {
-      const member = {
-        id: r.memberId,
-        name: r.memberName,
-        photo: r.memberPhoto,
-        party: r.memberParty,
-        house: r.memberHouse,
-        constituency: r.memberConstituency,
-        county: r.memberCounty,
-      };
-      return [
-        [`name:${r.speakerName}`, member],
-        ...(r.speakerUrl ? [[`url:${r.speakerUrl}`, member] as const] : []),
-      ];
-    })
-  );
+    return Object.fromEntries(
+      rows.flatMap((r) => {
+        const member = {
+          id: r.memberId,
+          name: r.memberName,
+          photo: r.memberPhoto,
+          party: r.memberParty,
+          house: r.memberHouse,
+          constituency: r.memberConstituency,
+          county: r.memberCounty,
+        };
+        return [
+          [`name:${r.speakerName}`, member],
+          ...(r.speakerUrl ? [[`url:${r.speakerUrl}`, member] as const] : []),
+        ];
+      })
+    );
+  });
 }
 
 /** Per-section video timestamps for a sitting's archived stream: the
@@ -185,12 +196,18 @@ export async function getSpeakerMembers(sittingId: string) {
  *  stream's caption timeline, keyed by (sectionType, subsectionTitle) for
  *  rendering as tap-to-seek chips on section headers. */
 export async function getSittingSectionTimestamps(sittingId: string) {
-  const rows = await db`
-    SELECT section_type, subsection_title, start_ms
-    FROM sitting_section_timestamps
-    WHERE sitting_id = ${sittingId}
-    ORDER BY start_ms
-  `;
+  // Cache the rows, not the Map: a Map does not survive JSON.
+  const rows = await cached(
+    "sittings.getSittingSectionTimestamps",
+    { sittingId },
+    TTL.detail,
+    async () => db`
+      SELECT section_type, subsection_title, start_ms
+      FROM sitting_section_timestamps
+      WHERE sitting_id = ${sittingId}
+      ORDER BY start_ms
+    `
+  );
   const sectionMap = new Map<string, number>();
   for (const row of rows) {
     const key = row.subsectionTitle

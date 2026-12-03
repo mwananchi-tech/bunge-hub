@@ -15,6 +15,7 @@
   "dependencies": {
     "@react-router/node": "7.15.0",
     "@react-router/serve": "7.15.0",
+    "@upstash/redis": "^1.41.1",
     "@xyflow/react": "^12.11.0",
     "isbot": "^5.1.36",
     "kenya-regions": "^2.2.0",
