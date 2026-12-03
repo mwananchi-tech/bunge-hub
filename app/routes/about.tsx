@@ -5,7 +5,7 @@ import aboutContent from "~/content/about.md?raw";
 
 export function meta() {
   const description =
-    "About Bunge Hub, an open-source platform exposing Kenya's parliamentary record as structured, searchable data. Learn how the pipeline works and where the data comes from.";
+    "Bunge Hub makes Kenya's Parliament easy to follow: what MPs and Senators said, where bills stand, and where the information comes from.";
   return [
     { title: "About | Bunge Hub" },
     { name: "description", content: description },
