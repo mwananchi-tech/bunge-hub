@@ -37,23 +37,22 @@ export async function getTopMembersByHouse(house: string, limit = 8) {
   });
 }
 
-export async function getRecentTabledBills(limit = 8) {
-  return cached("home.getRecentTabledBills", { limit }, TTL.list, async () => {
-    // Bills with a known sponsor, ordered by most recently tabled
+/** Bills by their latest debate, newest first, with that debate's date and House. */
+export async function getRecentBills(limit = 5) {
+  return cached("home.getRecentBills", { limit }, TTL.list, async () => {
     return db`
-    SELECT b.id, b.name, b.bill_number, b.year, b.sponsor,
-           m.id          AS sponsor_id,
-           min(bm.date)  AS tabled_date,
-           array_agg(DISTINCT bm.stage)
-             FILTER (WHERE bm.stage IS NOT NULL) AS stages
-    FROM bills b
-    JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
-    LEFT JOIN members m ON m.id = b.sponsor_id
-    WHERE b.sponsor_id IS NOT NULL
-    GROUP BY b.id, m.id
-    ORDER BY min(bm.date) DESC
-    LIMIT ${limit}
-  `;
+      SELECT b.id, b.name, last.date, last.house
+      FROM bills b
+      JOIN LATERAL (
+        SELECT bm.date, bm.house
+        FROM bill_mentions bm
+        WHERE bm.bill_id = b.id AND bm.active
+        ORDER BY bm.date DESC
+        LIMIT 1
+      ) last ON TRUE
+      ORDER BY last.date DESC, b.name
+      LIMIT ${limit}
+    `;
   });
 }
 

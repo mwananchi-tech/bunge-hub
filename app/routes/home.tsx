@@ -9,7 +9,12 @@ import { PreviewChips, type PreviewItem } from "~/components/PreviewChips";
 import { StatTile } from "~/components/StatTile";
 import { ButtonLink, buttonClasses } from "~/components/ui/Button";
 import { formatMemberName } from "~/lib/member-name";
-import { getHomeStats, getRecentTopics, getTopMembersByHouse } from "~/lib/queries/home.server";
+import {
+  getHomeStats,
+  getRecentBills,
+  getRecentTopics,
+  getTopMembersByHouse,
+} from "~/lib/queries/home.server";
 import { listSittings } from "~/lib/queries/sittings.server";
 import { resolveSourceUrl } from "~/lib/source-urls";
 import { youtubeThumbnail } from "~/lib/youtube";
@@ -46,10 +51,11 @@ type LatestSitting = {
 };
 
 export async function loader() {
-  const [stats, topMPs, topSenators, recentTopics, latest] = await Promise.all([
+  const [stats, topMPs, topSenators, recentBills, recentTopics, latest] = await Promise.all([
     getHomeStats(),
     getTopMembersByHouse("National Assembly", 5),
     getTopMembersByHouse("Senate", 5),
+    getRecentBills(5),
     getRecentTopics(5),
     listSittings({ limit: 1 }),
   ]);
@@ -57,6 +63,7 @@ export async function loader() {
     stats,
     topMPs,
     topSenators,
+    recentBills,
     recentTopics,
     latestSitting: (latest[0] ?? null) as LatestSitting | null,
   };
@@ -76,7 +83,7 @@ export function meta() {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { stats, topMPs, topSenators, recentTopics, latestSitting } = loaderData;
+  const { stats, topMPs, topSenators, recentBills, recentTopics, latestSitting } = loaderData;
 
   return (
     <div className="page-frame pt-8 pb-12 sm:pt-16">
@@ -125,26 +132,82 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           />
         </div>
 
-        <div className="mt-8">
-          <SectionHeader title="Recently discussed" href="/topics" linkLabel="All topics" />
-          <ol>
-            {recentTopics.map((t: any) => (
-              <li key={t.id} className="border-b border-border py-3 last:border-b-0">
-                <Link
-                  to={`/topics/${t.id}`}
-                  className="font-medium leading-snug hover:text-accent hover:underline"
-                >
-                  {t.title}
-                </Link>
-                <div className="mt-1 text-sm text-muted">
-                  {formatDate(t.date, { day: "numeric", month: "short", year: "numeric" })} ·{" "}
-                  {t.house}
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
+        <RecentlyDiscussed
+          bills={recentBills as RecentItem[]}
+          topics={recentTopics as RecentItem[]}
+        />
       </section>
+    </div>
+  );
+}
+
+type RecentItem = { id: string; name?: string; title?: string; date: string | Date; house: string };
+
+/* Recently discussed bills and topics, one list at a time, bills first */
+function RecentlyDiscussed({ bills, topics }: { bills: RecentItem[]; topics: RecentItem[] }) {
+  const [tab, setTab] = useState<"bills" | "topics">("bills");
+  const tabs = [
+    { id: "bills", label: "Bills" },
+    { id: "topics", label: "Topics" },
+  ] as const;
+  const items = tab === "bills" ? bills : topics;
+
+  return (
+    <div className="mt-8">
+      <SectionHeader
+        title="Recently discussed"
+        href={tab === "bills" ? "/bills" : "/topics"}
+        linkLabel={tab === "bills" ? "All bills" : "All topics"}
+      />
+      <SectionTabs tabs={tabs} selected={tab} onSelect={setTab} />
+      <ol>
+        {items.map((item) => (
+          <li key={item.id} className="border-b border-border py-3 last:border-b-0">
+            <Link
+              to={`/${tab}/${item.id}`}
+              className="font-medium leading-snug hover:text-accent hover:underline"
+            >
+              {item.name ?? item.title}
+            </Link>
+            <div className="mt-1 text-sm text-muted">
+              {formatDate(item.date, { day: "numeric", month: "short", year: "numeric" })} ·{" "}
+              {item.house}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/* Underlined tabs under a section header, as in Most active and Recently discussed */
+function SectionTabs<T extends string>({
+  tabs,
+  selected,
+  onSelect,
+}: {
+  tabs: readonly { id: T; label: string }[];
+  selected: T;
+  onSelect: (id: T) => void;
+}) {
+  return (
+    <div role="tablist" className="flex gap-6 border-b border-border">
+      {tabs.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          role="tab"
+          aria-selected={selected === t.id}
+          onClick={() => onSelect(t.id)}
+          className={`-mb-px cursor-pointer border-b-2 py-2 text-sm transition-colors ${
+            selected === t.id
+              ? "border-accent font-semibold text-text"
+              : "border-transparent text-muted hover:text-text"
+          }`}
+        >
+          {t.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -312,24 +375,7 @@ function MostActive({ mps, senators }: { mps: HomeMember[]; senators: HomeMember
         title="Most active"
         tooltip="Based on recorded speeches in the Hansard. The Speaker and chair are left out. Occasional name variations in transcripts may affect ranking."
       />
-      <div role="tablist" className="flex gap-6 border-b border-border">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={`-mb-px cursor-pointer border-b-2 py-2 text-sm transition-colors ${
-              tab === t.id
-                ? "border-accent font-semibold text-text"
-                : "border-transparent text-muted hover:text-text"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <SectionTabs tabs={tabs} selected={tab} onSelect={setTab} />
       <ol>
         {members.map((m, i) => (
           <li
