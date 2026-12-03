@@ -1,4 +1,4 @@
-import { openSearch } from "~/components/Nav";
+import { openSearch, useShortcutLabel } from "~/components/Nav";
 
 /**
  * The site-wide search entry point, opening the command palette. It sits in
@@ -12,6 +12,7 @@ export function GlobalSearchButton({
   className?: string;
   label?: string;
 }) {
+  const shortcutLabel = useShortcutLabel();
   return (
     <button
       type="button"
@@ -20,6 +21,10 @@ export function GlobalSearchButton({
     >
       <SearchIcon />
       <span className="truncate">{label}</span>
+      {/* Same shortcut hint as the header search; phones have no keyboard to use it */}
+      <kbd className="ml-auto hidden shrink-0 rounded border border-border px-1 text-xs md:inline">
+        {shortcutLabel}
+      </kbd>
     </button>
   );
 }
