@@ -112,11 +112,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <section className="mb-12">
         <SectionHeader
           title="The record"
-          tooltip="Sittings counts every sitting indexed from the Hansard; one day can have several. Bills tabled are bills whose sponsor was identified in the transcript. Topics are questions, statements, motions and other non-bill items."
+          tooltip="Sittings counts every sitting indexed from the Hansard; one day can have several. Bills counts every bill in the record, the same total as the Bills page. Topics are questions, statements, motions and other non-bill items."
         />
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
           <StatTile value={stats.sittings} label="Sittings" to="/sittings" />
-          <StatTile value={stats.bills} label="Bills tabled" to="/bills" />
+          <StatTile value={stats.bills} label="Bills" to="/bills" />
           <StatTile
             value={stats.topics}
             label="Topics debated"
