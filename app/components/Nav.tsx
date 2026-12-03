@@ -19,7 +19,9 @@ export function openSearch() {
   window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
 }
 
-function useShortcutLabel() {
+/** "⌘K" on Apple devices, "Ctrl+K" elsewhere. Starts as "⌘K" on the server and
+ *  corrects itself after hydration. */
+export function useShortcutLabel() {
   const [label, setLabel] = useState("⌘K");
   useEffect(() => {
     const isMac =
