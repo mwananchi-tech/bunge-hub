@@ -2,25 +2,19 @@ name: README setup check
 
 # Runs the README's local setup steps (start PostgreSQL, install msingi-pipeline,
 # ingest two weeks of sittings) exactly as written, so the instructions can't
-# silently rot as msingi changes. Scrapes mzalendo.com and builds msingi from
-# source, so it runs weekly and on PRs that touch the README or this check,
-# never on every push.
+# silently rot as msingi changes. It scrapes mzalendo.com, a third-party site,
+# so it only runs on a schedule (about every two weeks, on main) or by hand.
 
 on:
   schedule:
-    - cron: "0 6 * * 1" # every Monday at 06:00 UTC
+    # 8th and 22nd at 06:00 UTC: roughly fortnightly, and clear of msingi's own
+    # ingest cron (1st and 15th) so mzalendo.com isn't scraped twice in a day.
+    - cron: "0 6 8,22 * *"
   workflow_dispatch:
-  pull_request:
-    branches: [main]
-    paths:
-      - README.md
-      - compose.yml
-      - scripts/check-readme-setup.sh
-      - .github/workflows/readme-setup.yml
 
 concurrency:
-  group: readme-setup-${{ github.ref }}
-  cancel-in-progress: true
+  group: readme-setup
+  cancel-in-progress: false
 
 jobs:
   readme-setup:
@@ -36,8 +30,29 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      # Cache what `cargo install` produces and builds with. When msingi's main
+      # hasn't moved, the README's `cargo install` finds it already installed
+      # and returns in seconds; when it has, only msingi's own crates rebuild.
+      - name: Resolve msingi main
+        id: msingi
+        run: echo "sha=$(git ls-remote https://github.com/mwananchi-tech/msingi refs/heads/main | cut -f1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/msingi-pipeline
+            ~/.cargo/.crates.toml
+            ~/.cargo/.crates2.json
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/cargo-install-target
+          key: msingi-pipeline-${{ runner.os }}-${{ steps.msingi.outputs.sha }}
+          restore-keys: msingi-pipeline-${{ runner.os }}-
+
+      # cargo install builds in a throwaway dir by default; a fixed one can be cached.
       - name: Run the README setup commands
-        run: scripts/check-readme-setup.sh
+        run: CARGO_TARGET_DIR="$HOME/cargo-install-target" scripts/check-readme-setup.sh
 
       - name: Open an issue when the scheduled check fails
         if: failure() && github.event_name == 'schedule'
