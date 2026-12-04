@@ -1,9 +1,22 @@
 import { Link } from "react-router";
 
-import { PageToolbar } from "~/components/PageToolbar";
+import { BillStageBadge } from "~/components/BillStageBadge";
 import { Pagination } from "~/components/Pagination";
+import { ParliamentInfo } from "~/components/ParliamentInfo";
+import { ButtonLink } from "~/components/ui/Button";
+import {
+  BILL_STAGE_KINDS,
+  BILL_STAGE_LABELS,
+  type BillStageKind,
+  isBillStageKind,
+} from "~/lib/bill-stage";
 import { fromParam } from "~/lib/navigation";
-import { type BillSort, countBills, listBills } from "~/lib/queries/bills.server";
+import {
+  type BillSort,
+  countBills,
+  countBillsByStage,
+  listBills,
+} from "~/lib/queries/bills.server";
 
 import type { Route } from "./+types/bills._index";
 
@@ -19,21 +32,18 @@ const STAGES_ORDER = [
   "Publication Period Reduction",
 ];
 
-const SORT_OPTIONS = [
-  { value: "recent", label: "Most recent" },
-  { value: "most-debated", label: "Most debated" },
-  { value: "most-speeches", label: "Most speeches" },
-  { value: "name", label: "A to Z" },
-];
-
 export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const q = url.searchParams.get("q") ?? undefined;
   const sort = (url.searchParams.get("sort") ?? "recent") as BillSort;
+  const statusParam = url.searchParams.get("status");
+  const status = isBillStageKind(statusParam) ? statusParam : undefined;
   const page = Number(url.searchParams.get("page") ?? 1);
-  const [rows, total] = await Promise.all([
-    listBills({ q, sort, page, limit: LIMIT }),
-    countBills({ q }),
+  const [rows, total, allTotal, stageCounts] = await Promise.all([
+    listBills({ q, sort, status, page, limit: LIMIT }),
+    countBills({ q, status }),
+    status ? countBills({ q }) : Promise.resolve(0),
+    countBillsByStage({ q }),
   ]);
   const hasMore = rows.length > LIMIT;
   const totalPages = Math.ceil(total / LIMIT);
@@ -41,9 +51,13 @@ export async function loader({ request }: Route.LoaderArgs) {
     bills: rows.slice(0, LIMIT),
     q,
     sort,
+    status,
     page,
     hasMore,
     totalPages,
+    total,
+    allTotal: status ? allTotal : total,
+    stageCounts,
     searchStr: url.searchParams.toString(),
   };
 }
@@ -62,28 +76,76 @@ export function meta() {
 }
 
 export default function BillsIndex({ loaderData }: Route.ComponentProps) {
-  const { bills, q, sort, page, hasMore, totalPages, searchStr } = loaderData;
+  const {
+    bills,
+    status,
+    page,
+    hasMore,
+    totalPages,
+    searchStr,
+    total,
+    allTotal,
+    stageCounts,
+    q,
+    sort,
+  } = loaderData;
+
+  const statusHref = (next: BillStageKind | null) => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (sort && sort !== "recent") params.set("sort", sort);
+    if (next) params.set("status", next);
+    const query = params.toString();
+    return query ? `/bills?${query}` : "/bills";
+  };
+
+  const buckets = BILL_STAGE_KINDS.filter((kind) => (stageCounts[kind] ?? 0) > 0);
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-12">
+    <div className="page-frame py-12">
       <div className="mb-8">
-        <h1 className="font-serif text-3xl mb-1">Bills</h1>
-        <p className="text-sm" style={{ color: "var(--color-muted)" }}>
-          Legislative tracker · 13th Parliament
+        <div className="mb-1 flex items-center gap-1">
+          <h1 className="font-serif text-3xl">Bills</h1>
+          <ParliamentInfo topic="bills" />
+        </div>
+        <p className="text-sm text-muted">
+          Legislative tracker · 13th Parliament ·{" "}
+          <span className="tabular-nums">{total.toLocaleString()}</span>{" "}
+          {status ? BILL_STAGE_LABELS[status].toLowerCase() : "bills"}
         </p>
       </div>
 
-      <PageToolbar
-        q={q}
-        searchPlaceholder="Search bills…"
-        filterGroups={[]}
-        sort={{ current: sort, options: SORT_OPTIONS }}
-      />
+      <div
+        className="mb-6 flex flex-wrap gap-2"
+        role="group"
+        aria-label="Filter by where the bill stands"
+      >
+        <ButtonLink
+          to={statusHref(null)}
+          size="sm"
+          variant={status ? "outlined" : "filled"}
+          aria-current={status ? undefined : "page"}
+        >
+          All bills <span className="tabular-nums opacity-70">{allTotal.toLocaleString()}</span>
+        </ButtonLink>
+        {buckets.map((kind) => (
+          <ButtonLink
+            key={kind}
+            to={statusHref(kind)}
+            size="sm"
+            variant={status === kind ? "filled" : "outlined"}
+            aria-current={status === kind ? "page" : undefined}
+          >
+            {BILL_STAGE_LABELS[kind]}{" "}
+            <span className="tabular-nums opacity-70">{stageCounts[kind]?.toLocaleString()}</span>
+          </ButtonLink>
+        ))}
+      </div>
 
-      <div className="divide-y" style={{ borderColor: "var(--color-border)" }}>
+      <div className="divide-y divide-border">
         {bills.length === 0 && (
-          <p className="py-10 text-center text-sm" style={{ color: "var(--color-muted)" }}>
-            No bills found.
+          <p className="py-10 text-center text-sm text-muted">
+            {status ? `No bills ${BILL_STAGE_LABELS[status].toLowerCase()}.` : "No bills found."}
           </p>
         )}
         {bills.map((b: any) => {
@@ -97,16 +159,10 @@ export default function BillsIndex({ loaderData }: Route.ComponentProps) {
               className="flex items-start gap-4 py-5 group"
             >
               <div className="flex-1 min-w-0">
-                <div
-                  className="text-sm font-medium group-hover:underline leading-snug"
-                  style={{ color: "var(--color-accent)" }}
-                >
+                <div className="text-sm font-medium group-hover:underline leading-snug text-accent">
                   {b.name}
                 </div>
-                <div
-                  className="text-xs mt-1 flex flex-wrap items-center gap-x-2 gap-y-1"
-                  style={{ color: "var(--color-muted)" }}
-                >
+                <div className="text-xs mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
                   {b.billNumber && <span>{b.billNumber}</span>}
                   {b.year && (
                     <>
@@ -121,16 +177,15 @@ export default function BillsIndex({ loaderData }: Route.ComponentProps) {
                     </>
                   )}
                 </div>
-                {stages.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mt-2">
+                {(b.stageKind || stages.length > 0) && (
+                  <div className="flex flex-wrap items-center gap-1 mt-2">
+                    {b.stageKind && (
+                      <BillStageBadge kind={b.stageKind} stage={b.stage} date={b.stageDate} />
+                    )}
                     {stages.map((s) => (
                       <span
                         key={s}
-                        className="text-xs px-1.5 py-0.5 rounded"
-                        style={{
-                          backgroundColor: "var(--color-surface)",
-                          border: "1px solid var(--color-border)",
-                        }}
+                        className="text-xs px-1.5 py-0.5 rounded-control bg-surface border border-border text-muted"
                       >
                         {s}
                       </span>
