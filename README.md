@@ -107,6 +107,8 @@ npm run lint        # ESLint
 npm run lint:fix    # ESLint with auto-fix
 npm run format      # Prettier check
 npm run format:fix  # Prettier auto-format
+npm run sync-types  # sync transcript types from msingi (make sync-types)
+npm run sync-types:from-source  # regenerate them from msingi's Rust source
 ```
 
 ## Docker

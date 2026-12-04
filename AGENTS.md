@@ -31,8 +31,8 @@ app/
 | `npm run format` / `format:fix` | Prettier |
 | `npm run build` | Production build (CI uses a placeholder `DATABASE_URL`) |
 | `npm run typecheck` | Route typegen + tsc. Note: CI does not run this; `bills.$id.tsx` has pre-existing errors. Don't add new ones. |
-| `make sync-types` | Sync `app/types/generated/` from msingi. Uses a sibling `../msingi` checkout when present, otherwise fetches the committed bindings from GitHub (any ref via `MSINGI_REF=`). No local msingi required. |
-| `make sync-types-from-source` | Regenerate the types from the msingi Rust source itself via `cargo install --git` (needs the Rust toolchain; first run compiles, then cached). Use for branches whose bindings are not committed, or to verify them. |
+| `make sync-types` (`npm run sync-types`) | Sync `app/types/generated/` from msingi. Uses a sibling `../msingi` checkout when present, otherwise fetches the committed bindings from GitHub (any ref via `MSINGI_REF=`, also as an env var with npm: `MSINGI_REF=feat/x npm run sync-types`). No local msingi required. |
+| `make sync-types-from-source` (`npm run sync-types:from-source`) | Regenerate the types from the msingi Rust source itself via `cargo install --git` (needs the Rust toolchain; first run compiles, then cached). Use for branches whose bindings are not committed, or to verify them. |
 
 CI (`.github/workflows/ci.yml`) runs lint, format, and build on PRs into main. Vercel deploys every branch as a preview and main as production.
 
