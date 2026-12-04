@@ -4,8 +4,10 @@ import { Link, data } from "react-router";
 import { MarkdownContent } from "~/components/MarkdownContent";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
+import { NewsCoverage } from "~/components/NewsCoverage";
 import { Button, ButtonLink, buttonClasses } from "~/components/ui/Button";
 import { getFromParam } from "~/lib/navigation";
+import { getTopicNews } from "~/lib/queries/news.server";
 import { getTopic, getTopicSpeakers } from "~/lib/queries/topics.server";
 import { sourceHost } from "~/lib/source-urls";
 
@@ -28,9 +30,12 @@ function SparkleIcon() {
 export async function loader({ params, request }: Route.LoaderArgs) {
   const topic = await getTopic(params.id!);
   if (!topic) throw data("Topic not found", { status: 404 });
-  const speakers = await getTopicSpeakers(params.id!);
+  const [speakers, news] = await Promise.all([
+    getTopicSpeakers(params.id!),
+    getTopicNews(params.id!),
+  ]);
   const from = getFromParam(new URL(request.url), "/topics");
-  return { topic, speakers, from };
+  return { topic, speakers, news, from };
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -64,7 +69,7 @@ const INITIAL = 8;
 const BATCH = 8;
 
 export default function TopicDetail({ loaderData }: Route.ComponentProps) {
-  const { topic: t, speakers, from } = loaderData;
+  const { topic: t, speakers, news, from } = loaderData;
   const [shownCount, setShownCount] = useState(INITIAL);
   const [expandedSpeaker, setExpandedSpeaker] = useState<number | null>(null);
 
@@ -170,6 +175,8 @@ export default function TopicDetail({ loaderData }: Route.ComponentProps) {
             </p>
           )}
         </div>
+
+        <NewsCoverage stories={news} />
 
         {/* Speakers — lightweight list, no contribution text */}
         <div
