@@ -1,7 +1,7 @@
 import { TTL, cached } from "~/lib/cache.server";
 import { db } from "~/lib/db.server";
 
-/** A news story linked to a bill or topic by odnelazm's news target. */
+/** A news story linked to a bill or topic by msingi's news target. */
 export interface NewsStory {
   url: string;
   title: string;

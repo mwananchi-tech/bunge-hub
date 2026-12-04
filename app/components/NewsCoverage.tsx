@@ -15,7 +15,7 @@ function formatDate(date: Date | string | null) {
 }
 
 /**
- * "In the news": stories from Kenyan outlets that odnelazm's news target
+ * "In the news": stories from Kenyan outlets that msingi's news target
  * linked to this bill or topic. Renders nothing when there are none.
  */
 export function NewsCoverage({ stories }: { stories: NewsStory[] }) {
