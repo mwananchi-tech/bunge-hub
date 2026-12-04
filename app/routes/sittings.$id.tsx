@@ -351,7 +351,7 @@ function ContributorList({
         <span className="text-xs text-muted">{note}</span>
       </div>
 
-      <ol className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
+      <ol className="grid grid-cols-1 gap-x-8 gap-y-1 sm:grid-cols-2">
         {shown.map((c, i) => {
           const seat = memberSeat(c.member);
           return (
