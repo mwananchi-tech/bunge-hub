@@ -1,0 +1,99 @@
+# AGENTS.md
+
+Guide for coding agents (and humans) working in this repository. It documents the development process: commands, architecture, the design system, data access rules, and where things live.
+
+## What this repo is
+
+Bunge Hub is the web app for Kenyan parliamentary transparency: sittings, members, bills, and topics from the Parliament of Kenya, served from a PostgreSQL database filled by the [msingi](https://github.com/mwananchi-tech/msingi) pipeline. Live at https://bunge-hub.mwananchi.tech.
+
+## Repository map
+
+```
+app/
+  app.css             Design tokens (Tailwind v4 @theme) and global styles
+  root.tsx            Shell: Nav, NavigationProgress, theme bootstrap
+  routes.ts           Flat route config (routes are NOT file-conventions)
+  routes/             One file per route: home, members, bills, topics, sittings, search, about
+  components/         Shared components (Button, MemberAvatar, ModelBadge, Nav, SittingVideoPlayer...)
+  components/ui/      Design-system primitives (Button, ButtonLink, buttonClasses)
+  lib/queries/*.server.ts   All database access, one module per domain
+  lib/sitting-stats.ts      Sitting analytics (contributors, chairs, topic time) from raw_json
+  lib/youtube.ts      YouTube URL helpers
+  types/generated/    TypeScript transcript types, generated from msingi. Never hand-edit.
+```
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Dev server with HMR |
+| `npm run lint` / `lint:fix` | ESLint (includes React Compiler rules; refs during render and conditional hooks are errors) |
+| `npm run format` / `format:fix` | Prettier |
+| `npm run build` | Production build (CI uses a placeholder `DATABASE_URL`) |
+| `npm run typecheck` | Route typegen + tsc. Note: CI does not run this; `bills.$id.tsx` has pre-existing errors. Don't add new ones. |
+| `make sync-types` | Sync `app/types/generated/` from msingi. Uses a sibling `../msingi` checkout when present, otherwise fetches the committed bindings from GitHub (any ref via `MSINGI_REF=`). No local msingi required. |
+| `make sync-types-from-source` | Regenerate the types from the msingi Rust source itself via `cargo install --git` (needs the Rust toolchain; first run compiles, then cached). Use for branches whose bindings are not committed, or to verify them. |
+
+CI (`.github/workflows/ci.yml`) runs lint, format, and build on PRs into main. Vercel deploys every branch as a preview and main as production.
+
+`.github/workflows/readme-setup.yml` runs the README's local setup steps 1 and 2 verbatim (`scripts/check-readme-setup.sh` reads them out of `README.md`): start PostgreSQL, `cargo install` msingi, ingest two weeks of sittings, then assert the database has sittings and members. It scrapes mzalendo.com, so it never runs on PRs: only on the 8th and 22nd of each month at 06:00 UTC (opening an issue on failure) and by manual dispatch. Run it by hand (`gh workflow run readme-setup.yml`) after changing those steps. When you change those setup steps, keep them runnable on Linux and keep this check passing; `scripts/check-readme-setup.sh --print` shows what it will run.
+
+## The stack and its rules
+
+- **React Router 7, framework mode, SSR on.** Routes are declared in `app/routes.ts`, not by file convention. Each route file exports a `loader` (server), `meta`, and a default component. The `Route` types come from `./+types/<route>`; run `npx react-router typegen` after adding a route.
+- **Data lives in server loaders only.** No client data library (no react-query, no SWR). The one client-side fetch in the app is the command palette's `/search` call. If a page needs data, put it in the loader; the component reads `loaderData`.
+- **All database access goes through `app/lib/queries/*.server.ts`** as postgres.js tagged-template SQL. Column names arrive camelCase (`transform: postgres.camel`), and the transform is deep: JSONB keys inside `raw_json` are camelCase too. Never query the database from a component; add or extend a query module.
+- **The transcript types are generated.** `app/types/generated/` is produced by msingi's Rust structs (source of truth) via `make sync-types`. Hand-editing is never correct. If the shape is wrong, fix the struct in msingi and sync.
+- **URL state is the house pattern for tabs and filters** (`?tab=`, `?from=`); components read it in the loader, not through client state. Hash anchors (`#subsection-slug` from `subsectionId()`) open the target subsection.
+- **`raw_json` is the sitting's full transcript** (`sittings.raw_json`, typed by the generated `HansardSitting`). It holds sections, subsections, and contributions; all transcript-page analytics come from it via `lib/sitting-stats.ts`.
+
+## UI style guide
+
+### Colour and theming
+
+Tokens are CSS custom properties on `@theme static` in `app.css`, so every colour is also a Tailwind utility: `text-muted`, `bg-surface`, `border-border`, `text-accent`, `bg-accent-subtle`, and so on.
+
+- **bg** is the page, **surface** is a raised card or inset, **border** is a hairline, **muted** is secondary text, **accent** (the parliamentary red) is the single interactive brand colour, **secondary** (the gold family, darkened for contrast) marks bills and the Senate.
+- Prefer the semantic utilities (`text-muted`) over raw values, and the derived roles (`bg-accent-subtle`) over mixing your own opacities. They follow light/dark automatically.
+- The `.dark` override swaps the palette; the toggle lives in the Nav (`ThemeToggle`, bootstrapped in `root.tsx` via `lib/theme.ts`). Components never know the theme; they only use roles.
+- Focus is global: `:focus-visible` uses the accent ring. Never remove it; do not build per-component focus styles.
+- Older code touches `var(--color-*)` through inline `style` props. That predates the utility mapping; new code uses the utilities. Migrate inline styles to utilities when a file is already being edited, but do not churn untouched files.
+
+### Typography
+
+- `font-serif` is Newsreader, for headings and display numbers (`font-serif text-3xl` on page titles, `text-xl` on section headers). Body text is Inter, the default.
+- Numbers that align matter: `tabular-nums` on counts, timestamps, and stats.
+- Uppercase `tracking-widest text-xs text-muted` is the eyebrow/label pattern (see "Session Summary", "Full transcript").
+
+### Components and layout
+
+- **`Button` is the one way to render an action**: `variant="filled"` for the single primary action per group, `"outlined"` for secondary actions and external links, `"text"` for quiet inline actions. Sizes: `sm` (28px) on detail pages and dense rows, `md` (32px) on toolbars. For navigation that should look like a button use `ButtonLink`; for an external `<a>` styled as a button, `buttonClasses({ variant, size })`. Never hand-roll padding/border/hover styles for something Button already covers.
+- Pages sit in `page-frame` and a `max-w-4xl` column for reading layouts; grids (`sm:grid-cols-2`, `lg:` breakpoints) for cards and stats. Mobile-first: the home page is deliberately phone-first, one section per row; keep that bias.
+- **`ModelBadge`** marks AI-generated content with the model that produced it. Anything rendering a `generated_summary` or `summary_model` value carries one.
+- **`MemberAvatar`** is the only avatar renderer: it takes `name` and optional `src` and falls back to a serif initial; never write your own fallback.
+- The **CommandPalette** (`Ctrl/Cmd+K`) is the only overlay pattern in the codebase; if a new overlay is genuinely needed, follow its backdrop/escape/focus conventions. There is no drawer pattern.
+- **The sitting video layer**: `SittingVideoPlayer` owns the YouTube IFrame API (seek, playhead poll, `?t=` deep links). Timestamp chips on section headers come from `sitting_section_timestamps` (filled by msingi); a section without a timestamp shows no chip, never a wrong jump. `NoVideoThumbnail` is the placeholder when a sitting has no stream.
+
+### Copy and voice
+
+Short, direct, human. Kenya-first framing for a Kenyan audience ("MPs", "Senate", "National Assembly"). No marketing tone, no filler. Buttons say what they do ("Jump to 2:14:31", "Download PDF"); empty states are honest ("No video yet.").
+
+## Data conventions
+
+- The database is shared with msingi (migrations live there, not here). Schema questions go to that repo.
+- AI summaries carry lifecycle columns (`*_generated_at`, `*_stale_at`) and a model name; render the model with `ModelBadge` and trust the pipeline to refresh stale text.
+- The sitting route is UUID-based (`/sittings/:id`) with 308 redirects from legacy slug URLs; member and bill routes are UUID too. `resolveLegacySittingSuffix` in the queries module handles old mzalendo-style URLs.
+
+## Commits, PRs, CI
+
+- Conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`); merged PRs append the number. Work lands through PRs into `main` (squash-merged).
+- Before pushing: `npm run lint`, `npm run format`, `npm run build` (with the placeholder `DATABASE_URL` CI uses). All three must pass; CI runs exactly these.
+- PR and issue text is plain technical writing for the whole team: state what changed and why in direct sentences, skip marketing tone and filler phrases, and prefer bullets for lists of changes or options. Keep the first paragraph a summary a reviewer can act on.
+- Never edit `app/types/generated/` by hand; run `make sync-types` and commit the diff. When msingi struct changes land, this repo needs a follow-up sync PR.
+
+## Working with the sibling repo
+
+msingi (the Rust pipeline that fills this database) is expected as a sibling checkout at `../msingi` for `make sync-types`, but nothing else depends on it. The contract between the repos is:
+- the generated transcript types in `app/types/generated/` (re-sync after struct changes),
+- the shared PostgreSQL schema (msingi owns migrations),
+- the `sitting_section_timestamps` and transcript segment tables its youtube enrichment fills.

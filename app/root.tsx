@@ -8,15 +8,17 @@ import {
   isRouteErrorResponse,
 } from "react-router";
 
+import { BottomNav } from "~/components/BottomNav";
 import { Nav } from "~/components/Nav";
 import { NavigationProgress } from "~/components/NavigationProgress";
+import { themeInitScript } from "~/lib/theme";
 
 import type { Route } from "./+types/root";
 import "./app.css";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -26,6 +28,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="twitter:card" content="summary" />
         <Meta />
         <Links />
+        <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <script
           defer
           data-domain="bunge-hub.mwananchi.tech"
@@ -43,7 +46,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <div className="min-h-screen flex flex-col">
+    // pb-24 (96px) on phones keeps the last row clear of the fixed bottom tab bar
+    <div className="min-h-screen flex flex-col pb-24 md:pb-0">
       <NavigationProgress />
       <Nav />
       <main className="flex-1">
@@ -51,7 +55,7 @@ export default function App() {
       </main>
       <footer className="mt-24 border-t pt-10 pb-12" style={{ borderColor: "var(--color-border)" }}>
         <div
-          className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm"
+          className="page-frame flex flex-col sm:flex-row items-center justify-between gap-4 text-sm"
           style={{ color: "var(--color-muted)" }}
         >
           <div className="flex flex-col sm:flex-row items-center gap-4">
@@ -98,6 +102,7 @@ export default function App() {
           </div>
         </div>
       </footer>
+      <BottomNav />
     </div>
   );
 }
@@ -117,7 +122,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col pb-24 md:pb-0">
       <Nav />
       <main className="flex-1 max-w-2xl mx-auto px-6 pt-24">
         <h1 className="font-serif text-4xl mb-4">{message}</h1>
@@ -131,6 +136,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
           </pre>
         )}
       </main>
+      <BottomNav />
     </div>
   );
 }
