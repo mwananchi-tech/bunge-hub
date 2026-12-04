@@ -7,46 +7,62 @@ export type SearchResult = {
   subtitle: string;
   urlPath: string;
   score: number;
+  /** How many results of this type matched in total (the list itself is capped). */
+  total: number;
 };
 
-export async function search(query: string, limit = 20): Promise<SearchResult[]> {
+/** Up to `perType` results for each type, so a busy type (topics) can't crowd out the others. */
+export async function search(query: string, perType = 20): Promise<SearchResult[]> {
   if (query.trim().length < 2) return [];
   // Three branches unified by UNION ALL, each using a different matching strategy:
-  // - Members: pg_trgm word_similarity for fuzzy name/constituency matching. The %>>
-  //   operator (word similarity threshold) drives the WHERE clause; greatest() across
+  // - Members: pg_trgm word_similarity for fuzzy name/constituency/county matching. The
+  //   %>> operator (word similarity threshold) drives the WHERE clause; greatest() across
   //   all similarity variants produces a comparable score.
   // - Bills: full-text search via websearch_to_tsquery with ILIKE fallback for short
   //   queries that don't produce valid tsquery tokens. ts_rank scores the results.
   // - Topics: same full-text + ILIKE approach as bills.
-  // All three branches produce the same column shape so ORDER BY score DESC applies
-  // uniformly across types. Requires pg_trgm extension for member matching.
+  // All three branches produce the same column shape. Bills and topics are ordered
+  // newest first (last debate date, sitting date), with score breaking ties; members
+  // have no date (recency is NULL) and stay ordered by score. Requires pg_trgm
+  // extension for member matching.
   return db<SearchResult[]>`
     WITH results AS (
       SELECT 'member'::text                                                  AS type,
              m.id::text                                                      AS id,
              m.name                                                          AS title,
              coalesce(m.party, '') || ' · ' || coalesce(m.constituency, '') AS subtitle,
-             '/members/' || m.slug                                           AS url_path,
+             '/members/' || m.id::text                                       AS url_path,
              greatest(
                word_similarity(${query}, m.name),
                similarity(${query}, m.name),
                word_similarity(${query}, coalesce(m.constituency, '')),
-               similarity(${query}, coalesce(m.constituency, ''))
-             )::float AS score
+               similarity(${query}, coalesce(m.constituency, '')),
+               word_similarity(${query}, coalesce(m.county, '')),
+               similarity(${query}, coalesce(m.county, ''))
+             )::float AS score,
+             NULL::date AS recency
       FROM members m
       WHERE m.name %>> ${query}
          OR m.name ILIKE ${"%" + query + "%"}
          OR m.constituency ILIKE ${"%" + query + "%"}
+         OR m.county ILIKE ${"%" + query + "%"}
 
       UNION ALL
 
       SELECT 'bill'::text,
              b.id::text,
              b.name,
-             coalesce(b.bill_number, '') || coalesce(' · ' || b.year::text, ''),
+             coalesce(b.bill_number, b.year::text, '')
+               || coalesce(' · last debated ' || to_char(last.date, 'DD Mon YYYY'), ''),
              '/bills/' || b.id::text,
-             ts_rank(to_tsvector('english', b.name), websearch_to_tsquery('english', ${query}))::float
+             ts_rank(to_tsvector('english', b.name), websearch_to_tsquery('english', ${query}))::float,
+             last.date
       FROM bills b
+      LEFT JOIN LATERAL (
+        SELECT max(bm.date)::date AS date
+        FROM bill_mentions bm
+        WHERE bm.bill_id = b.id AND bm.active
+      ) last ON TRUE
       WHERE to_tsvector('english', b.name) @@ websearch_to_tsquery('english', ${query})
          OR b.name ILIKE ${"%" + query + "%"}
          OR b.bill_number ILIKE ${"%" + query + "%"}
@@ -58,14 +74,24 @@ export async function search(query: string, limit = 20): Promise<SearchResult[]>
              t.title,
              t.section_type || ' · ' || to_char(s.date, 'DD Mon YYYY'),
              '/topics/' || t.id::text,
-             ts_rank(to_tsvector('english', t.title), websearch_to_tsquery('english', ${query}))::float
+             ts_rank(to_tsvector('english', t.title), websearch_to_tsquery('english', ${query}))::float,
+             s.date::date
       FROM topics t
       JOIN sittings s ON s.id = t.sitting_id
-      WHERE to_tsvector('english', t.title) @@ websearch_to_tsquery('english', ${query})
-         OR t.title ILIKE ${"%" + query + "%"}
+      WHERE t.active
+        AND (to_tsvector('english', t.title) @@ websearch_to_tsquery('english', ${query})
+         OR t.title ILIKE ${"%" + query + "%"})
     )
-    SELECT * FROM results
-    ORDER BY score DESC
-    LIMIT ${limit}
+    SELECT type, id, title, subtitle, url_path, score, total
+    FROM (
+      SELECT r.*,
+             row_number() OVER (
+               PARTITION BY r.type ORDER BY r.recency DESC NULLS LAST, r.score DESC
+             ) AS rank,
+             count(*) OVER (PARTITION BY r.type)::int                      AS total
+      FROM results r
+    ) ranked
+    WHERE rank <= ${perType}
+    ORDER BY type, rank
   `;
 }

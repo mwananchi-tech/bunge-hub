@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { type MouseEvent, useCallback, useState } from "react";
 import { Link, data } from "react-router";
 
 import {
@@ -13,10 +13,21 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
+import { BillStageBadge, formatStageDate } from "~/components/BillStageBadge";
 import { MarkdownContent } from "~/components/MarkdownContent";
+import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
+import { NewsCoverage } from "~/components/NewsCoverage";
 import { getFromParam } from "~/lib/navigation";
-import { getBill, getBillJourney } from "~/lib/queries/bills.server";
+import {
+  type BillJourneyItem,
+  type BillJourneySpeaker,
+  getBill,
+  getBillJourney,
+} from "~/lib/queries/bills.server";
+import { getBillNews } from "~/lib/queries/news.server";
+import { resolveSourceUrl, sourceHost } from "~/lib/source-urls";
+import { useResolvedTheme } from "~/lib/theme";
 
 import type { Route } from "./+types/bills.$id";
 
@@ -34,9 +45,9 @@ const STAGE_COLORS: Record<string, string> = {
 export async function loader({ params, request }: Route.LoaderArgs) {
   const bill = await getBill(params.id!);
   if (!bill) throw data("Bill not found", { status: 404 });
-  const journey = await getBillJourney(params.id!);
+  const [journey, news] = await Promise.all([getBillJourney(params.id!), getBillNews(params.id!)]);
   const from = getFromParam(new URL(request.url), "/bills");
-  return { bill, journey, from };
+  return { bill, journey, news, from };
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -66,8 +77,11 @@ function SparkleIcon() {
   );
 }
 
-function BillStageNode({ data: d }: NodeProps) {
-  const color = STAGE_COLORS[d.stage] ?? "var(--color-muted)";
+type BillNodeData = BillJourneyItem & { isSelected?: boolean };
+type BillNode = Node<BillNodeData, "billNode">;
+
+function BillStageNode({ data: d }: NodeProps<BillNode>) {
+  const color = STAGE_COLORS[d.stage ?? ""] ?? "var(--color-muted)";
   const isSelected = !!d.isSelected;
   return (
     <div
@@ -127,8 +141,8 @@ function BillStageNode({ data: d }: NodeProps) {
 
 const NODE_TYPES = { billNode: BillStageNode };
 
-function buildFlow(journey: any[]): { nodes: Node[]; edges: Edge[] } {
-  const nodes: Node[] = journey.map((j, i) => ({
+function buildFlow(journey: BillJourneyItem[]): { nodes: BillNode[]; edges: Edge[] } {
+  const nodes: BillNode[] = journey.map((j, i) => ({
     id: j.id,
     type: "billNode",
     position: { x: i * 240, y: 0 },
@@ -146,8 +160,9 @@ function buildFlow(journey: any[]): { nodes: Node[]; edges: Edge[] } {
 }
 
 export default function BillDetail({ loaderData }: Route.ComponentProps) {
-  const { bill, journey, from } = loaderData;
-  const [selected, setSelected] = useState<any>(null);
+  const { bill, journey, news, from } = loaderData;
+  const resolvedTheme = useResolvedTheme();
+  const [selected, setSelected] = useState<BillJourneyItem | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [shownCount, setShownCount] = useState(8);
   const [expandedSpeaker, setExpandedSpeaker] = useState<number | null>(null);
@@ -159,8 +174,8 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
 
   const BATCH = 8;
 
-  const onNodeClick = useCallback((_: any, node: Node) => {
-    setSelected((s: any) => {
+  const onNodeClick = useCallback((_: MouseEvent, node: BillNode) => {
+    setSelected((s) => {
       const next = s?.id === node.id ? null : node.data;
       setSelectedId(next ? node.id : null);
       setShownCount(BATCH);
@@ -170,14 +185,9 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
   }, []);
 
   const sittingHref = selected?.sittingUrl
-    ? selected.sittingUrl.startsWith("http")
-      ? selected.sittingUrl
-      : `https://mzalendo.com${selected.sittingUrl}`
+    ? resolveSourceUrl(selected.sittingUrl, selected.sittingSourceBaseUrl)
     : null;
 
-  const transcriptSlug = selected?.sittingUrl
-    ? (selected.sittingUrl.split("/").filter(Boolean).pop() ?? "")
-    : "";
   const transcriptAnchor = selected?.sectionTitle
     ? selected.sectionTitle
         .toLowerCase()
@@ -185,14 +195,14 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
         .replace(/^-|-$/g, "")
     : "";
   const transcriptUrl =
-    transcriptSlug && transcriptAnchor
-      ? `/sittings/${transcriptSlug}#${transcriptAnchor}`
-      : transcriptSlug
-        ? `/sittings/${transcriptSlug}`
+    selected?.sittingId && transcriptAnchor
+      ? `/sittings/${selected.sittingId}#${transcriptAnchor}`
+      : selected?.sittingId
+        ? `/sittings/${selected.sittingId}`
         : null;
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-12">
+    <div className="page-frame py-12">
       {/* Bill header */}
       <div className="mb-8">
         <div className="text-sm mb-1" style={{ color: "var(--color-muted)" }}>
@@ -202,27 +212,73 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
           /
         </div>
         <h1 className="font-serif text-3xl mb-2">{bill.name}</h1>
-        <div className="flex flex-wrap gap-4 text-sm" style={{ color: "var(--color-muted)" }}>
+        <div className="flex flex-wrap gap-4 text-sm text-muted">
           {bill.billNumber && <span>{bill.billNumber}</span>}
           {bill.year && <span>{bill.year}</span>}
           {bill.sponsor && (
             <span>
               Moved by:{" "}
-              {bill.sponsorSlug ? (
-                <Link
-                  to={`/members/${bill.sponsorSlug}`}
-                  className="hover:underline"
-                  style={{ color: "var(--color-accent)" }}
-                >
+              {bill.sponsorId ? (
+                <Link to={`/members/${bill.sponsorId}`} className="hover:underline text-accent">
                   {bill.sponsor}
                 </Link>
               ) : (
-                <span style={{ color: "var(--color-text)" }}>{bill.sponsor}</span>
+                <span className="text-text">{bill.sponsor}</span>
               )}
             </span>
           )}
+          {bill.documentUrl && (
+            <a
+              href={bill.documentUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:underline text-accent"
+            >
+              {bill.documentKind === "tracker" ? "Bills Tracker (PDF) ↗" : "Read the bill (PDF) ↗"}
+            </a>
+          )}
         </div>
       </div>
+
+      {/* Where the bill stands, from mzalendo's tracker. Hansard stops at the
+          last debate, so a bill that passed or lapsed simply stops appearing. */}
+      {(bill.stageKind || (bill.stageHistory?.length ?? 0) > 0) && (
+        <div className="mb-8 rounded-xl border border-border bg-surface p-5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="text-xs font-medium uppercase tracking-widest text-muted">
+              Where the bill stands
+            </span>
+            <BillStageBadge kind={bill.stageKind} stage={bill.stage} date={bill.stageDate} />
+            {bill.trackerUrl && (
+              <a
+                href={bill.trackerUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-muted hover:text-accent"
+              >
+                mzalendo tracker ↗
+              </a>
+            )}
+          </div>
+          {(bill.stageHistory?.length ?? 0) > 1 && (
+            <ol className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-xs">
+              {bill.stageHistory!.map((step, i) => (
+                <li key={`${step.label}-${step.date ?? i}`} className="flex items-center gap-2">
+                  {i > 0 && (
+                    <span aria-hidden="true" className="text-muted">
+                      →
+                    </span>
+                  )}
+                  <span className="text-text">{step.label}</span>
+                  {step.date && (
+                    <span className="tabular-nums text-muted">{formatStageDate(step.date)}</span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
 
       {/* Bill journey AI summary — populated by enrichment pipeline */}
       <div
@@ -263,6 +319,8 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
         )}
       </div>
 
+      <NewsCoverage stories={news} />
+
       {journey.length === 0 ? (
         <p style={{ color: "var(--color-muted)" }}>No journey data yet.</p>
       ) : (
@@ -286,6 +344,7 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
               edges={edges}
               nodeTypes={NODE_TYPES}
               onNodeClick={onNodeClick}
+              colorMode={resolvedTheme}
               fitView
               fitViewOptions={{ padding: 0.3 }}
               nodesDraggable={false}
@@ -319,7 +378,7 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                 <div>
                   <div
                     className="text-xs font-semibold uppercase tracking-widest mb-1"
-                    style={{ color: STAGE_COLORS[selected.stage] ?? "var(--color-muted)" }}
+                    style={{ color: STAGE_COLORS[selected.stage ?? ""] ?? "var(--color-muted)" }}
                   >
                     {selected.stage ?? "Debate"}
                   </div>
@@ -357,7 +416,7 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                         backgroundColor: "var(--color-bg)",
                       }}
                     >
-                      mzalendo.com ↗
+                      {sourceHost(sittingHref)} ↗
                     </a>
                   )}
                   <button
@@ -406,7 +465,7 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                     Contributors
                   </div>
                   <div className="space-y-1">
-                    {(selected.speakers ?? []).slice(0, shownCount).map((s: any, i: number) => (
+                    {selected.speakers.slice(0, shownCount).map((s: BillJourneySpeaker, i) => (
                       <div key={i}>
                         <div
                           className="flex items-center gap-2.5 py-1.5"
@@ -415,31 +474,18 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                             s.summary && setExpandedSpeaker(expandedSpeaker === i ? null : i)
                           }
                         >
-                          {s.photo ? (
-                            <img
-                              loading="lazy"
-                              decoding="async"
-                              src={s.photo}
-                              alt={s.name}
-                              className="w-8 h-8 rounded-full object-cover shrink-0"
-                              style={{ border: "1px solid var(--color-border)" }}
-                            />
-                          ) : (
-                            <div
-                              className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-xs font-serif"
-                              style={{
-                                backgroundColor: "var(--color-bg)",
-                                color: "var(--color-muted)",
-                                border: "1px solid var(--color-border)",
-                              }}
-                            >
-                              {s.name?.[0]}
-                            </div>
-                          )}
+                          <MemberAvatar
+                            name={s.name ?? "Unknown speaker"}
+                            src={s.photo}
+                            className="w-8 h-8 rounded-full object-cover shrink-0"
+                            fallbackClassName="font-serif text-xs"
+                            style={{ border: "1px solid var(--color-border)" }}
+                            fallbackStyle={{ backgroundColor: "var(--color-bg)" }}
+                          />
                           <div className="flex-1 min-w-0">
-                            {s.slug ? (
+                            {s.memberId ? (
                               <Link
-                                to={`/members/${s.slug}`}
+                                to={`/members/${s.memberId}`}
                                 className="text-sm font-medium hover:underline"
                                 style={{ color: "var(--color-accent)" }}
                                 onClick={(e) => e.stopPropagation()}
@@ -495,7 +541,7 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                         )}
                       </div>
                     ))}
-                    {shownCount < (selected.speakers ?? []).length && (
+                    {shownCount < selected.speakers.length && (
                       <button
                         onClick={() => setShownCount((c) => c + BATCH)}
                         className="text-xs w-full py-1.5 rounded transition-colors"
@@ -507,8 +553,7 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                         onMouseEnter={(e) => (e.currentTarget.style.color = "var(--color-accent)")}
                         onMouseLeave={(e) => (e.currentTarget.style.color = "var(--color-muted)")}
                       >
-                        + {Math.min(BATCH, (selected.speakers ?? []).length - shownCount)} more
-                        contributors
+                        + {Math.min(BATCH, selected.speakers.length - shownCount)} more contributors
                       </button>
                     )}
                   </div>
@@ -525,12 +570,12 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
             >
               Full journey: {journey.length} session{journey.length !== 1 ? "s" : ""}
             </div>
-            <div className="divide-y" style={{ borderColor: "var(--color-border)" }}>
-              {journey.map((j: any) => (
+            <div className="divide-y divide-border">
+              {journey.map((j) => (
                 <div key={j.id} className="py-3 flex items-center gap-4">
                   <span
                     className="text-xs font-medium w-32 shrink-0"
-                    style={{ color: STAGE_COLORS[j.stage] ?? "var(--color-muted)" }}
+                    style={{ color: STAGE_COLORS[j.stage ?? ""] ?? "var(--color-muted)" }}
                   >
                     {j.stage ?? "Debate"}
                   </span>
