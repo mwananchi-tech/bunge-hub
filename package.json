@@ -10,7 +10,9 @@
     "lint": "eslint app",
     "lint:fix": "eslint app --fix",
     "format": "prettier --check app",
-    "format:fix": "prettier --write app"
+    "format:fix": "prettier --write app",
+    "sync-types": "make sync-types",
+    "sync-types:from-source": "make sync-types-from-source"
   },
   "dependencies": {
     "@react-router/node": "7.15.0",

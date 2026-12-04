@@ -101,12 +101,15 @@ procedure is in the
 ## Other scripts
 
 ```bash
-npm run build       # production build
-npm run typecheck   # TypeScript type check
-npm run lint        # ESLint
-npm run lint:fix    # ESLint with auto-fix
-npm run format      # Prettier check
-npm run format:fix  # Prettier auto-format
+npm run build                   # production build
+npm run start                   # serve the production build
+npm run typecheck               # TypeScript type check
+npm run lint                    # ESLint
+npm run lint:fix                # ESLint with auto-fix
+npm run format                  # Prettier check
+npm run format:fix              # Prettier auto-format
+npm run sync-types              # sync generated transcript types from msingi (make sync-types)
+npm run sync-types:from-source  # regenerate them from msingi's Rust source (make sync-types-from-source)
 ```
 
 ## Docker
