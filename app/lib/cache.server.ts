@@ -3,7 +3,7 @@ import { redis } from "~/lib/redis.server";
 /** Bump to drop every cached entry, e.g. after a query's result shape changes. */
 const CACHE_VERSION = 1;
 
-/** TTLs in seconds. odnelazm writes new data in batches, so entries expire
+/** TTLs in seconds. msingi writes new data in batches, so entries expire
  *  rather than being invalidated; these bound how stale a page can be. */
 export const TTL = {
   /** Lists, counts and home-page aggregates: change as new sittings land. */

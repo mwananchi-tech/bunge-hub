@@ -2,7 +2,7 @@
 
 Open-source web platform for exploring Kenya's parliamentary record. Every bill debated, every contribution made, every question raised in the 13th Parliament: structured, searchable, and openly available.
 
-Built on top of [odnelazm](https://github.com/mwananchi-tech/odnelazm), which handles scraping, parsing, and ingesting Hansard data from mzalendo.com into a PostgreSQL database. Bunge Hub is the read layer on top of that database: a React Router v7 SSR app that queries it and presents the data.
+Built on top of [msingi](https://github.com/mwananchi-tech/msingi), the data engine (formerly odnelazm) that collects Hansard, member, bill, video and news data from Mzalendo, Parliament's official sources, YouTube and Kenyan news outlets into a PostgreSQL database. Bunge Hub is the read layer on top of that database: a React Router v7 SSR app that queries it and presents the data.
 
 ## Stack
 
@@ -10,7 +10,7 @@ Built on top of [odnelazm](https://github.com/mwananchi-tech/odnelazm), which ha
 - [postgres.js](https://github.com/porsager/postgres): database queries
 - [Tailwind CSS v4](https://tailwindcss.com/): styling
 - [React Flow](https://reactflow.dev/): bill journey visualisation
-- PostgreSQL: data store (populated by odnelazm-pipeline)
+- PostgreSQL: data store (populated by msingi-pipeline)
 
 ## Local development
 
@@ -18,26 +18,26 @@ Built on top of [odnelazm](https://github.com/mwananchi-tech/odnelazm), which ha
 
 ```bash
 docker compose up -d --wait postgres
-export DATABASE_URL='postgres://odnelazm:odnelazm@localhost:5432/odnelazm'
+export DATABASE_URL='postgres://msingi:msingi@localhost:5432/msingi'
 ```
 
 ### 2. Populate the database
 
-Install `odnelazm-pipeline` from the [odnelazm](https://github.com/mwananchi-tech/odnelazm) repository:
+Install `msingi-pipeline` from the [msingi](https://github.com/mwananchi-tech/msingi) repository:
 
 ```bash
-cargo install --git https://github.com/mwananchi-tech/odnelazm odnelazm-pipeline
+cargo install --git https://github.com/mwananchi-tech/msingi msingi-pipeline
 ```
 
 Run the ingest pipeline to fetch the last 3 months of sittings and enrich member profiles:
 
 ```bash
-odnelazm-pipeline ingest \
+msingi-pipeline ingest \
   --start-date $(date -v-3m +%Y-%m-%d) \
   --import-profiles
 ```
 
-See the [odnelazm-ingest README](https://github.com/mwananchi-tech/odnelazm/blob/main/crates/odnelazm-ingest/README.md) for the full reference, including the `enrich` subcommand for AI-generated summaries.
+See the [msingi-ingest README](https://github.com/mwananchi-tech/msingi/blob/main/crates/msingi-ingest/README.md) for the full reference, including the `enrich` subcommand for AI-generated summaries.
 
 ### 3. Install dependencies
 
@@ -54,7 +54,7 @@ cp .env.example .env
 Set `DATABASE_URL` to your PostgreSQL connection string:
 
 ```
-DATABASE_URL=postgres://odnelazm:odnelazm@localhost:5432/odnelazm
+DATABASE_URL=postgres://msingi:msingi@localhost:5432/msingi
 ```
 
 ### 5. Run the dev server
@@ -67,7 +67,7 @@ The app will be available at `http://localhost:5173`.
 
 ## Data contract and cutover
 
-Bunge Hub is the compatible read layer for odnelazm migrations `0015`-`0017`:
+Bunge Hub is the compatible read layer for msingi migrations `0015`-`0017`:
 
 - Canonical links use stable UUID routes. Source links resolve through
   `sitting_sources` and their `data_sources.base_url`, falling back to the legacy
@@ -94,7 +94,7 @@ Bunge Hub is the compatible read layer for odnelazm migrations `0015`-`0017`:
 Deploy this compatible app before the reconciliation writer performs a real
 ingest. The complete backup, migration, ingestion, verification, and rollback
 procedure is in the
-[odnelazm-ingest runbook](https://github.com/mwananchi-tech/odnelazm/blob/main/crates/odnelazm-ingest/README.md#canonical-data-migration-runbook).
+[msingi-ingest runbook](https://github.com/mwananchi-tech/msingi/blob/main/crates/msingi-ingest/README.md#canonical-data-migration-runbook).
 
 ## Other scripts
 

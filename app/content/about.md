@@ -25,7 +25,7 @@ Thank you to the [Mzalendo Trust](https://mzalendo.com) and the **Parliament of 
 
 ## How does it work?
 
-A program called [odnelazm](https://github.com/mwananchi-tech/odnelazm), also built by Mwananchi Tech, checks for new sittings regularly. For each one it reads the transcript, notes who spoke and about what, and files it under the right member, bill and topic.
+A program called [msingi](https://github.com/mwananchi-tech/msingi), also built by Mwananchi Tech, checks for new sittings regularly. For each one it reads the transcript, notes who spoke and about what, and files it under the right member, bill and topic.
 
 New information can take a couple of hours to show on every page.
 
