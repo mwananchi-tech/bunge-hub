@@ -3,17 +3,20 @@ import { useNavigate } from "react-router";
 
 import type { SearchResult } from "~/lib/queries/search.server";
 
-const TYPE_LABELS: Record<string, string> = {
+type ResultType = SearchResult["type"];
+type Tab = "all" | ResultType;
+
+/** Fixed order for the tabs and for the groups under "All". */
+const TYPES: ResultType[] = ["member", "bill", "topic"];
+
+const TYPE_LABELS: Record<ResultType, string> = {
   member: "Members",
   bill: "Bills",
   topic: "Topics",
 };
 
-const TYPE_COLORS: Record<string, string> = {
-  member: "#2D6A4F",
-  bill: "#C8A45F",
-  topic: "#78716C",
-};
+/** Under "All", each group shows this many, then "Show all" opens its tab. */
+const ALL_PREVIEW = 3;
 
 interface Props {
   open: boolean;
@@ -25,6 +28,7 @@ export function CommandPalette({ open, onClose }: Props) {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
+  const [tab, setTab] = useState<Tab>("all");
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
@@ -34,8 +38,24 @@ export function CommandPalette({ open, onClose }: Props) {
       setQuery("");
       setResults([]);
       setActiveIdx(0);
+      setTab("all");
       setTimeout(() => inputRef.current?.focus(), 50);
     }
+  }, [open]);
+
+  // Lock the page behind the palette so scrolling the results (or the backdrop)
+  // never moves it. Padding stands in for the scrollbar so the layout does not jump.
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    const { overflow, paddingRight } = root.style;
+    const scrollbar = window.innerWidth - root.clientWidth;
+    root.style.overflow = "hidden";
+    if (scrollbar > 0) root.style.paddingRight = `${scrollbar}px`;
+    return () => {
+      root.style.overflow = overflow;
+      root.style.paddingRight = paddingRight;
+    };
   }, [open]);
 
   // Close on Escape
@@ -68,12 +88,28 @@ export function CommandPalette({ open, onClose }: Props) {
     return () => clearTimeout(t);
   }, [query]);
 
-  const grouped = results.reduce<Record<string, SearchResult[]>>((acc, r) => {
-    (acc[r.type] ??= []).push(r);
-    return acc;
-  }, {});
+  const byType = Object.fromEntries(
+    TYPES.map((type) => [type, results.filter((r) => r.type === type)])
+  ) as Record<ResultType, SearchResult[]>;
+  const totals = Object.fromEntries(
+    TYPES.map((type) => [type, byType[type][0]?.total ?? 0])
+  ) as Record<ResultType, number>;
 
-  const flat = Object.values(grouped).flat();
+  // The groups on screen: every type with results under "All" (a short preview each),
+  // or just the chosen type in full.
+  const groups = (tab === "all" ? TYPES : [tab])
+    .map((type) => ({
+      type,
+      items: tab === "all" ? byType[type].slice(0, ALL_PREVIEW) : byType[type],
+    }))
+    .filter((g) => g.items.length > 0);
+  const flat = groups.flatMap((g) => g.items);
+
+  function chooseTab(next: Tab) {
+    setTab(next);
+    setActiveIdx(0);
+    inputRef.current?.focus();
+  }
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key === "ArrowDown") {
@@ -92,6 +128,11 @@ export function CommandPalette({ open, onClose }: Props) {
 
   if (!open) return null;
 
+  const tabs: { id: Tab; label: string; count?: number }[] = [
+    { id: "all", label: "All" },
+    ...TYPES.map((type) => ({ id: type, label: TYPE_LABELS[type], count: totals[type] })),
+  ];
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4"
@@ -101,6 +142,8 @@ export function CommandPalette({ open, onClose }: Props) {
       }}
     >
       <div
+        role="dialog"
+        aria-label="Search"
         className="w-full max-w-xl rounded-xl shadow-2xl overflow-hidden"
         style={{ backgroundColor: "var(--color-bg)", border: "1px solid var(--color-border)" }}
       >
@@ -140,17 +183,53 @@ export function CommandPalette({ open, onClose }: Props) {
           )}
         </div>
 
+        {/* Tabs: one pill per kind of result, like LinkedIn's search */}
+        {results.length > 0 && (
+          <div
+            role="tablist"
+            aria-label="Result type"
+            className="flex gap-2 overflow-x-auto border-b border-border px-4 py-3"
+          >
+            {tabs.map((t) => {
+              const selected = tab === t.id;
+              const empty = t.count === 0;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  disabled={empty}
+                  onClick={() => chooseTab(t.id)}
+                  className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors sm:h-8 sm:px-3 ${
+                    selected
+                      ? "border-transparent bg-accent text-accent-contrast"
+                      : "border-border bg-surface text-text hover:border-accent hover:text-accent disabled:cursor-default disabled:opacity-40 disabled:hover:border-border disabled:hover:text-text"
+                  }`}
+                >
+                  {t.label}
+                  {t.count !== undefined && (
+                    <span className={selected ? "opacity-80" : "text-muted"}>{t.count}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Results */}
         {results.length > 0 && (
-          <div className="max-h-96 overflow-y-auto py-2">
-            {Object.entries(grouped).map(([type, items]) => (
+          <div className="max-h-96 overflow-y-auto overscroll-contain py-2">
+            {groups.map(({ type, items }) => (
               <div key={type}>
-                <div
-                  className="px-4 pt-3 pb-1 text-xs font-medium uppercase tracking-widest"
-                  style={{ color: "var(--color-muted)" }}
-                >
-                  {TYPE_LABELS[type]}
-                </div>
+                {tab === "all" && (
+                  <div
+                    className="px-4 pt-3 pb-1 text-xs font-medium uppercase tracking-widest"
+                    style={{ color: "var(--color-muted)" }}
+                  >
+                    {TYPE_LABELS[type]}
+                  </div>
+                )}
                 {items.map((item) => {
                   const idx = flat.indexOf(item);
                   return (
@@ -166,15 +245,6 @@ export function CommandPalette({ open, onClose }: Props) {
                         onClose();
                       }}
                     >
-                      <span
-                        className="shrink-0 text-xs px-1.5 py-0.5 rounded font-medium"
-                        style={{
-                          backgroundColor: TYPE_COLORS[item.type] + "18",
-                          color: TYPE_COLORS[item.type],
-                        }}
-                      >
-                        {item.type}
-                      </span>
                       <span className="flex-1 min-w-0">
                         <span className="block truncate text-sm">{item.title}</span>
                         <span
@@ -187,8 +257,24 @@ export function CommandPalette({ open, onClose }: Props) {
                     </button>
                   );
                 })}
+                {tab === "all" && totals[type] > items.length && (
+                  <button
+                    type="button"
+                    onClick={() => chooseTab(type)}
+                    className="flex min-h-11 w-full items-center gap-2 px-4 text-left text-sm font-medium text-accent hover:underline sm:min-h-8"
+                  >
+                    More {TYPE_LABELS[type].toLowerCase()}
+                    <span aria-hidden="true">→</span>
+                  </button>
+                )}
               </div>
             ))}
+            {tab !== "all" && totals[tab] > byType[tab].length && (
+              <p className="px-4 pt-2 pb-1 text-xs text-muted">
+                Showing the {tab === "member" ? "top" : "latest"} {byType[tab].length} of{" "}
+                {totals[tab]}. Add a word to narrow it down.
+              </p>
+            )}
           </div>
         )}
 

@@ -15,8 +15,10 @@
   "dependencies": {
     "@react-router/node": "7.15.0",
     "@react-router/serve": "7.15.0",
+    "@upstash/redis": "^1.41.1",
     "@xyflow/react": "^12.11.0",
     "isbot": "^5.1.36",
+    "kenya-regions": "^2.2.0",
     "postgres": "^3.4.9",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
@@ -38,7 +40,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-unused-imports": "^4.4.1",
     "prettier": "^3.8.3",
-    "tailwindcss": "^4.3.0",
+    "tailwindcss": "^4.3.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.59.4",
     "vite": "^8.0.16"

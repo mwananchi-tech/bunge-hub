@@ -1,23 +1,31 @@
+import { TTL, cached } from "~/lib/cache.server";
 import { db } from "~/lib/db.server";
 
 export async function getHomeStats() {
-  const [counts] = await db`
+  return cached("home.getHomeStats", null, TTL.list, async () => {
+    const [counts] = await db`
     SELECT
       (SELECT count(*) FROM sittings)::int                               AS sittings,
       (SELECT count(*) FROM members)::int                                AS members,
-      (SELECT count(*) FROM bills WHERE sponsor_id IS NOT NULL)::int     AS bills,
-      (SELECT count(*) FROM topics)::int                                 AS topics
+      (SELECT count(*) FROM members
+        WHERE parliament = '13th-parliament' AND house = 'National Assembly')::int AS mps,
+      (SELECT count(*) FROM members
+        WHERE parliament = '13th-parliament' AND house = 'Senate')::int  AS senators,
+      (SELECT count(*) FROM bills)::int                                  AS bills,
+      (SELECT count(*) FROM topics WHERE active)::int                    AS topics
   `;
-  return counts;
+    return counts;
+  });
 }
 
 export async function getTopMembersByHouse(house: string, limit = 8) {
-  return db`
-    SELECT m.id, m.name, m.slug, m.photo_url, m.party, m.house, m.constituency,
+  return cached("home.getTopMembersByHouse", { house, limit }, TTL.list, async () => {
+    return db`
+    SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency,
            coalesce(sum(ss.speech_count), 0)::int AS speeches
     FROM members m
     LEFT JOIN speakers sp ON sp.member_id = m.id
-    LEFT JOIN sitting_speakers ss ON ss.speaker_id = sp.id
+    LEFT JOIN sitting_speakers ss ON ss.speaker_id = sp.id AND ss.active
     WHERE m.house = ${house}
       AND m.parliament = '13th-parliament'
       AND coalesce(m.role, '') NOT ILIKE '%speaker%'
@@ -26,28 +34,31 @@ export async function getTopMembersByHouse(house: string, limit = 8) {
     ORDER BY speeches DESC
     LIMIT ${limit}
   `;
+  });
 }
 
-export async function getRecentTabledBills(limit = 8) {
-  // Bills with a known sponsor, ordered by most recently tabled
-  return db`
-    SELECT b.id, b.name, b.bill_number, b.year, b.sponsor,
-           m.slug        AS sponsor_slug,
-           min(bm.date)  AS tabled_date,
-           array_agg(DISTINCT bm.stage)
-             FILTER (WHERE bm.stage IS NOT NULL) AS stages
-    FROM bills b
-    JOIN bill_mentions bm ON bm.bill_id = b.id
-    LEFT JOIN members m ON m.id = b.sponsor_id
-    WHERE b.sponsor_id IS NOT NULL
-    GROUP BY b.id, m.slug
-    ORDER BY min(bm.date) DESC
-    LIMIT ${limit}
-  `;
+/** Bills by their latest debate, newest first, with that debate's date and House. */
+export async function getRecentBills(limit = 5) {
+  return cached("home.getRecentBills", { limit }, TTL.list, async () => {
+    return db`
+      SELECT b.id, b.name, last.date, last.house
+      FROM bills b
+      JOIN LATERAL (
+        SELECT bm.date, bm.house
+        FROM bill_mentions bm
+        WHERE bm.bill_id = b.id AND bm.active
+        ORDER BY bm.date DESC
+        LIMIT 1
+      ) last ON TRUE
+      ORDER BY last.date DESC, b.name
+      LIMIT ${limit}
+    `;
+  });
 }
 
 export async function getRecentTopics(limit = 8) {
-  return db`
+  return cached("home.getRecentTopics", { limit }, TTL.list, async () => {
+    return db`
     SELECT t.id, t.title, t.section_type, t.speech_count, s.date, s.house
     FROM topics t
     JOIN sittings s ON s.id = t.sitting_id
@@ -58,16 +69,20 @@ export async function getRecentTopics(limit = 8) {
         'Communication From The Chair', 'Communications From The Chair'
       ]::text[])
     )
+      AND t.active
     ORDER BY s.date DESC, t.speech_count DESC
     LIMIT ${limit}
   `;
+  });
 }
 
 export async function getRecentSittings(limit = 5) {
-  return db`
-    SELECT url, date, house, session_type
+  return cached("home.getRecentSittings", { limit }, TTL.list, async () => {
+    return db`
+    SELECT id, date, house, session_type
     FROM sittings
     ORDER BY date DESC
     LIMIT ${limit}
   `;
+  });
 }
