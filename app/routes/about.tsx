@@ -112,7 +112,7 @@ export default function About() {
             mwananchi-tech/bunge-hub
           </a>
           <a
-            href="https://github.com/mwananchi-tech/bunge-hub/issues/new"
+            href="https://github.com/mwananchi-tech/bunge-hub/issues/new/choose"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-4 py-2 rounded text-sm"
