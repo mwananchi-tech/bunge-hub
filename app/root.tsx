@@ -91,7 +91,7 @@ export default function App() {
               GitHub
             </a>
             <a
-              href="https://github.com/mwananchi-tech/bunge-hub/issues/new"
+              href="https://github.com/mwananchi-tech/bunge-hub/issues/new/choose"
               target="_blank"
               rel="noopener noreferrer"
               className="hover:underline"

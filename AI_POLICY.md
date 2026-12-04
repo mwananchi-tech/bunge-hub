@@ -38,4 +38,4 @@ Bunge Hub calls no AI model itself. The summaries and news links it shows are ge
 - **Facts are never AI-decided on screen.** Bill stages, member standings, video timestamps and similar facts come from their sources through msingi's deterministic code. When a fact is missing the page shows nothing rather than a guess.
 - **Visitors' data never goes to an AI provider.** Search and browsing stay on our servers and database.
 - **The about page stays current.** When we add or change an AI feature, the about page says what it is, where it comes from, and what to keep in mind.
-- **Mistakes are easy to report.** Wrong summaries or news links can be reported on [GitHub](https://github.com/mwananchi-tech/bunge-hub/issues/new). Fixes go to the source in msingi, not just the one page.
+- **Mistakes are easy to report.** Wrong summaries or news links can be reported on [GitHub](https://github.com/mwananchi-tech/bunge-hub/issues/new/choose). Fixes go to the source in msingi, not just the one page.

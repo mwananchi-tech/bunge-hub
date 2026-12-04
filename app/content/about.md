@@ -49,7 +49,7 @@ A program reads the transcripts, not a person, so a few things can slip:
 - **News coverage starts from December 2026**, when we began collecting stories, and only covers the outlets listed above. A bill or topic with no stories shown may still have been in the news.
 - **If a sitting is not on Mzalendo yet, it is not here yet.**
 
-Spotted a mistake? [Tell us on GitHub](https://github.com/mwananchi-tech/bunge-hub/issues/new).
+Spotted a mistake? [Tell us on GitHub](https://github.com/mwananchi-tech/bunge-hub/issues/new/choose).
 
 ## Open source
 
