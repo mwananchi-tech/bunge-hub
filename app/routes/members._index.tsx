@@ -1,21 +1,21 @@
 import { useEffect, useState } from "react";
 import { Form, Link, useFetcher, useNavigate } from "react-router";
 
+import { MapInvite } from "~/components/MapInvite";
+import { MemberActivity } from "~/components/MemberActivity";
+import { MemberAvatar } from "~/components/MemberAvatar";
+import { ParliamentInfo } from "~/components/ParliamentInfo";
+import { SeatChip } from "~/components/SeatChip";
+import { ButtonLink } from "~/components/ui/Button";
 import {
   AppliedChip,
   FilterSheet,
   type FilterSheetGroup,
   type FilterValues,
   FiltersButton,
-} from "~/components/FilterSheet";
-import { MapInvite } from "~/components/MapInvite";
-import { MemberActivity } from "~/components/MemberActivity";
-import { MemberAvatar } from "~/components/MemberAvatar";
-import { Pagination } from "~/components/Pagination";
-import { ParliamentInfo } from "~/components/ParliamentInfo";
-import { SeatChip } from "~/components/SeatChip";
-import { StatTile } from "~/components/StatTile";
-import { ButtonLink } from "~/components/ui/Button";
+} from "~/components/ui/FilterSheet";
+import { Pagination } from "~/components/ui/Pagination";
+import { StatTile } from "~/components/ui/StatTile";
 import { formatMemberName } from "~/lib/member-name";
 import { memberSeat } from "~/lib/member-seat";
 import { fromParam } from "~/lib/navigation";

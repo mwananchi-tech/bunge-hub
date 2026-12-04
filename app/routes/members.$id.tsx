@@ -1,8 +1,8 @@
 import { Link, data, redirect } from "react-router";
 
-import { InfoTooltip } from "~/components/InfoTooltip";
 import { MemberAvatar } from "~/components/MemberAvatar";
-import { Pagination } from "~/components/Pagination";
+import { InfoTooltip } from "~/components/ui/InfoTooltip";
+import { Pagination } from "~/components/ui/Pagination";
 import { formatMemberName } from "~/lib/member-name";
 import { getFromParam } from "~/lib/navigation";
 import {

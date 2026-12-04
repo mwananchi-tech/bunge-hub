@@ -14,10 +14,10 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { BillStageBadge, formatStageDate } from "~/components/BillStageBadge";
-import { MarkdownContent } from "~/components/MarkdownContent";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
 import { NewsCoverage } from "~/components/NewsCoverage";
+import { MarkdownContent } from "~/components/ui/MarkdownContent";
 import { getFromParam } from "~/lib/navigation";
 import {
   type BillJourneyItem,

@@ -1,9 +1,9 @@
 import { Link } from "react-router";
 
 import { BillStageBadge } from "~/components/BillStageBadge";
-import { Pagination } from "~/components/Pagination";
 import { ParliamentInfo } from "~/components/ParliamentInfo";
 import { ButtonLink } from "~/components/ui/Button";
+import { Pagination } from "~/components/ui/Pagination";
 import {
   BILL_STAGE_KINDS,
   BILL_STAGE_LABELS,

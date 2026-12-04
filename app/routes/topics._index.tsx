@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 
-import { Pagination } from "~/components/Pagination";
 import { ParliamentInfo } from "~/components/ParliamentInfo";
+import { Pagination } from "~/components/ui/Pagination";
 import { fromParam } from "~/lib/navigation";
 import { countTopics, listTopics } from "~/lib/queries/topics.server";
 

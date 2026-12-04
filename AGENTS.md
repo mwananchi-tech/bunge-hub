@@ -14,8 +14,8 @@ app/
   root.tsx            Shell: Nav, NavigationProgress, theme bootstrap
   routes.ts           Flat route config (routes are NOT file-conventions)
   routes/             One file per route: home, members, bills, topics, sittings, search, about
-  components/         Shared components (Button, MemberAvatar, ModelBadge, Nav, SittingVideoPlayer...)
-  components/ui/      Design-system primitives (Button, ButtonLink, buttonClasses)
+  components/         App chrome and domain components (MemberAvatar, ModelBadge, Nav, SittingVideoPlayer...)
+  components/ui/      Generic, data-agnostic primitives (Button, FilterSheet, InfoTooltip, MarkdownContent, Pagination, StatTile)
   lib/queries/*.server.ts   All database access, one module per domain
   lib/sitting-stats.ts      Sitting analytics (contributors, chairs, topic time) from raw_json
   lib/youtube.ts      YouTube URL helpers

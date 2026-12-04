@@ -2,12 +2,12 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { GlobalSearchButton } from "~/components/GlobalSearchButton";
-import { InfoTooltip } from "~/components/InfoTooltip";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { NoVideoThumbnail } from "~/components/NoVideoThumbnail";
 import { PreviewChips, type PreviewItem } from "~/components/PreviewChips";
-import { StatTile } from "~/components/StatTile";
 import { ButtonLink, buttonClasses } from "~/components/ui/Button";
+import { InfoTooltip } from "~/components/ui/InfoTooltip";
+import { StatTile } from "~/components/ui/StatTile";
 import { formatMemberName } from "~/lib/member-name";
 import {
   getHomeStats,
