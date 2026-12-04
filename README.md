@@ -118,7 +118,7 @@ docker run -p 3000:3000 -e DATABASE_URL=postgres://... bunge-hub
 
 ## Contributing
 
-Issues and pull requests are welcome. The project is licensed under the GPL-3.0.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [AI policy](AI_POLICY.md) first. The project is licensed under the GPL-3.0.
 
 - [Open an issue](https://github.com/mwananchi-tech/bunge-hub/issues/new)
 - [View open issues](https://github.com/mwananchi-tech/bunge-hub/issues)

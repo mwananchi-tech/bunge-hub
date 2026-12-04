@@ -86,6 +86,7 @@ Short, direct, human. Kenya-first framing for a Kenyan audience ("MPs", "Senate"
 
 ## Commits, PRs, CI
 
+- **Contribution workflow is in [CONTRIBUTING.md](CONTRIBUTING.md); AI use follows [AI_POLICY.md](AI_POLICY.md)**: a person owns every change, no AI `Co-authored-by` lines (CI rejects them), and destructive or shared actions need a maintainer's explicit approval each time.
 - Conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`); merged PRs append the number. Work lands through PRs into `main` (squash-merged).
 - Before pushing: `npm run lint`, `npm run format`, `npm run build` (with the placeholder `DATABASE_URL` CI uses). All three must pass; CI runs exactly these.
 - PR and issue text is plain technical writing for the whole team: state what changed and why in direct sentences, skip marketing tone and filler phrases, and prefer bullets for lists of changes or options. Keep the first paragraph a summary a reviewer can act on.

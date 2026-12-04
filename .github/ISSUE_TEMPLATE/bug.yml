@@ -1,0 +1,56 @@
+name: Bug report
+description: Something on Bunge Hub is broken or not working as it should.
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. If the problem is with the information itself (a wrong name, a missing sitting, an AI summary or news link that is off), use the **Content or AI issue** template instead.
+  - type: input
+    id: url
+    attributes:
+      label: Page
+      description: The address of the page where it happened.
+      placeholder: https://bunge-hub.mwananchi.tech/bills/...
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw. Include any error message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See ...
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - Phone
+        - Tablet
+        - Computer
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      placeholder: Chrome on Android, Safari on iPhone, Firefox on Windows...
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag images here if they help show the problem.

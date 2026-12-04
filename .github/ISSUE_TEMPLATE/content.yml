@@ -1,0 +1,51 @@
+name: Content or AI issue
+description: Information on a page is wrong or missing, or an AI summary or news link is inaccurate.
+title: "content: "
+labels: [content]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bunge Hub's information comes from the official Hansard via Mzalendo, Parliament's own records and recordings, and Kenyan news sites. Some summaries and news picks are made by AI models. Reports like this help us fix the source, not just one page.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem?
+      options:
+        - AI summary is inaccurate or misleading
+        - News story is not about this bill or topic
+        - Wrong or missing member details (name, party, county, photo, status)
+        - Wrong or missing bill details (name, stage, document)
+        - Sitting or transcript is missing, incomplete or misattributed
+        - Video or timestamp is wrong
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Page
+      description: The address of the page with the problem.
+      placeholder: https://bunge-hub.mwananchi.tech/topics/...
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong
+      description: Quote the text or describe what is shown. For an AI summary, include the model name shown under it.
+    validations:
+      required: true
+  - type: textarea
+    id: correct
+    attributes:
+      label: What is correct
+      description: What it should say or show.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Where the correct information can be checked, such as the Hansard, Parliament's website or a news report.
+      placeholder: https://...

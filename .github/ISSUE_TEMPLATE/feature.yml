@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest something new for Bunge Hub, or a better way to do something it already does.
+title: "feat: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome. Describe the problem first; there may be more than one way to solve it.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The question you want answered or the task you are trying to finish on Bunge Hub.
+      placeholder: I want to see how my MP voted on the Finance Bill, but ...
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: How you imagine it working. Sketches and examples from other sites are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you manage today?
+      description: Anything you do now to work around it.
+  - type: checkboxes
+    id: data
+    attributes:
+      label: Data
+      options:
+        - label: This needs information Bunge Hub does not show yet (for example votes or committee reports).
