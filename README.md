@@ -23,18 +23,20 @@ export DATABASE_URL='postgres://msingi:msingi@localhost:5432/msingi'
 
 ### 2. Populate the database
 
-Install `msingi-pipeline` from the [msingi](https://github.com/mwananchi-tech/msingi) repository:
+Install the `msingi-pipeline` binary from the [msingi](https://github.com/mwananchi-tech/msingi) repository (the package is `msingi-ingest`):
 
 ```bash
-cargo install --git https://github.com/mwananchi-tech/msingi msingi-pipeline
+cargo install --git https://github.com/mwananchi-tech/msingi msingi-ingest
 ```
 
-Run the ingest pipeline to fetch the last 3 months of sittings and enrich member profiles:
+Ingest the last two weeks of sittings, all current members, and their profile pages (photos, party, committees). It reads `DATABASE_URL` and takes about 10 minutes, most of it spent on member profiles:
 
 ```bash
-msingi-pipeline ingest \
-  --start-date $(date -v-3m +%Y-%m-%d) \
-  --import-profiles
+# macOS
+msingi-pipeline ingest --start-date $(date -v-14d +%Y-%m-%d) --import-profiles
+
+# Linux
+msingi-pipeline ingest --start-date $(date -d '14 days ago' +%Y-%m-%d) --import-profiles
 ```
 
 See the [msingi-ingest README](https://github.com/mwananchi-tech/msingi/blob/main/crates/msingi-ingest/README.md) for the full reference, including the `enrich` subcommand for AI-generated summaries.

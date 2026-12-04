@@ -36,6 +36,8 @@ app/
 
 CI (`.github/workflows/ci.yml`) runs lint, format, and build on PRs into main. Vercel deploys every branch as a preview and main as production.
 
+`.github/workflows/readme-setup.yml` runs the README's local setup steps 1 and 2 verbatim (`scripts/check-readme-setup.sh` reads them out of `README.md`): start PostgreSQL, `cargo install` msingi, ingest two weeks of sittings, then assert the database has sittings and members. It scrapes mzalendo.com, so it never runs on PRs: only on the 8th and 22nd of each month at 06:00 UTC (opening an issue on failure) and by manual dispatch. Run it by hand (`gh workflow run readme-setup.yml`) after changing those steps. When you change those setup steps, keep them runnable on Linux and keep this check passing; `scripts/check-readme-setup.sh --print` shows what it will run.
+
 ## The stack and its rules
 
 - **React Router 7, framework mode, SSR on.** Routes are declared in `app/routes.ts`, not by file convention. Each route file exports a `loader` (server), `meta`, and a default component. The `Route` types come from `./+types/<route>`; run `npx react-router typegen` after adding a route.
