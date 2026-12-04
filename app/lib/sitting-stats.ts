@@ -1,6 +1,6 @@
 /* Numbers for the "Sitting at a glance" section, worked out from the transcript
    (sittings.raw_json) and the speaker-to-member map. No extra queries. */
-/* The transcript types are generated from the odnelazm Rust structs by
+/* The transcript types are generated from the msingi Rust structs by
    `make sync-types` in that repo; the database stores snake_case and the
    postgres.js camel transform delivers this shape. Never edit them here. */
 import type { Contribution } from "~/types/generated/Contribution";

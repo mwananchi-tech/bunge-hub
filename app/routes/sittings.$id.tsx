@@ -290,7 +290,7 @@ function BackToSittings() {
 
 /* YouTube recording of the sitting, on the IFrame Player API so the
    timestamp chips can seek within the page and the transcript can follow
-   the playhead. youtube_url is set by the odnelazm youtube enrichment;
+   the playhead. youtube_url is set by the msingi youtube enrichment;
    until then the Bunge Hub seal stands in. */
 function SittingVideo({
   youtubeUrl,

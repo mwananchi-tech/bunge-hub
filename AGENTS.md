@@ -4,7 +4,7 @@ Guide for coding agents (and humans) working in this repository. It documents th
 
 ## What this repo is
 
-Bunge Hub is the web app for Kenyan parliamentary transparency: sittings, members, bills, and topics from the Parliament of Kenya, served from a PostgreSQL database filled by the [odnelazm](https://github.com/mwananchi-tech/odnelazm) pipeline. Live at https://bunge-hub.mwananchi.tech.
+Bunge Hub is the web app for Kenyan parliamentary transparency: sittings, members, bills, and topics from the Parliament of Kenya, served from a PostgreSQL database filled by the [msingi](https://github.com/mwananchi-tech/msingi) pipeline. Live at https://bunge-hub.mwananchi.tech.
 
 ## Repository map
 
@@ -19,7 +19,7 @@ app/
   lib/queries/*.server.ts   All database access, one module per domain
   lib/sitting-stats.ts      Sitting analytics (contributors, chairs, topic time) from raw_json
   lib/youtube.ts      YouTube URL helpers
-  types/generated/    TypeScript transcript types, generated from odnelazm. Never hand-edit.
+  types/generated/    TypeScript transcript types, generated from msingi. Never hand-edit.
 ```
 
 ## Commands
@@ -31,8 +31,8 @@ app/
 | `npm run format` / `format:fix` | Prettier |
 | `npm run build` | Production build (CI uses a placeholder `DATABASE_URL`) |
 | `npm run typecheck` | Route typegen + tsc. Note: CI does not run this; `bills.$id.tsx` has pre-existing errors. Don't add new ones. |
-| `make sync-types` | Sync `app/types/generated/` from odnelazm. Uses a sibling `../odnelazm` checkout when present, otherwise fetches the committed bindings from GitHub (any ref via `ODNELAZM_REF=`). No local odnelazm required. |
-| `make sync-types-from-source` | Regenerate the types from the odnelazm Rust source itself via `cargo install --git` (needs the Rust toolchain; first run compiles, then cached). Use for branches whose bindings are not committed, or to verify them. |
+| `make sync-types` | Sync `app/types/generated/` from msingi. Uses a sibling `../msingi` checkout when present, otherwise fetches the committed bindings from GitHub (any ref via `MSINGI_REF=`). No local msingi required. |
+| `make sync-types-from-source` | Regenerate the types from the msingi Rust source itself via `cargo install --git` (needs the Rust toolchain; first run compiles, then cached). Use for branches whose bindings are not committed, or to verify them. |
 
 CI (`.github/workflows/ci.yml`) runs lint, format, and build on PRs into main. Vercel deploys every branch as a preview and main as production.
 
@@ -41,7 +41,7 @@ CI (`.github/workflows/ci.yml`) runs lint, format, and build on PRs into main. V
 - **React Router 7, framework mode, SSR on.** Routes are declared in `app/routes.ts`, not by file convention. Each route file exports a `loader` (server), `meta`, and a default component. The `Route` types come from `./+types/<route>`; run `npx react-router typegen` after adding a route.
 - **Data lives in server loaders only.** No client data library (no react-query, no SWR). The one client-side fetch in the app is the command palette's `/search` call. If a page needs data, put it in the loader; the component reads `loaderData`.
 - **All database access goes through `app/lib/queries/*.server.ts`** as postgres.js tagged-template SQL. Column names arrive camelCase (`transform: postgres.camel`), and the transform is deep: JSONB keys inside `raw_json` are camelCase too. Never query the database from a component; add or extend a query module.
-- **The transcript types are generated.** `app/types/generated/` is produced by odnelazm's Rust structs (source of truth) via `make sync-types`. Hand-editing is never correct. If the shape is wrong, fix the struct in odnelazm and sync.
+- **The transcript types are generated.** `app/types/generated/` is produced by msingi's Rust structs (source of truth) via `make sync-types`. Hand-editing is never correct. If the shape is wrong, fix the struct in msingi and sync.
 - **URL state is the house pattern for tabs and filters** (`?tab=`, `?from=`); components read it in the loader, not through client state. Hash anchors (`#subsection-slug` from `subsectionId()`) open the target subsection.
 - **`raw_json` is the sitting's full transcript** (`sittings.raw_json`, typed by the generated `HansardSitting`). It holds sections, subsections, and contributions; all transcript-page analytics come from it via `lib/sitting-stats.ts`.
 
@@ -70,7 +70,7 @@ Tokens are CSS custom properties on `@theme static` in `app.css`, so every colou
 - **`ModelBadge`** marks AI-generated content with the model that produced it. Anything rendering a `generated_summary` or `summary_model` value carries one.
 - **`MemberAvatar`** is the only avatar renderer: it takes `name` and optional `src` and falls back to a serif initial; never write your own fallback.
 - The **CommandPalette** (`Ctrl/Cmd+K`) is the only overlay pattern in the codebase; if a new overlay is genuinely needed, follow its backdrop/escape/focus conventions. There is no drawer pattern.
-- **The sitting video layer**: `SittingVideoPlayer` owns the YouTube IFrame API (seek, playhead poll, `?t=` deep links). Timestamp chips on section headers come from `sitting_section_timestamps` (filled by odnelazm); a section without a timestamp shows no chip, never a wrong jump. `NoVideoThumbnail` is the placeholder when a sitting has no stream.
+- **The sitting video layer**: `SittingVideoPlayer` owns the YouTube IFrame API (seek, playhead poll, `?t=` deep links). Timestamp chips on section headers come from `sitting_section_timestamps` (filled by msingi); a section without a timestamp shows no chip, never a wrong jump. `NoVideoThumbnail` is the placeholder when a sitting has no stream.
 
 ### Copy and voice
 
@@ -78,7 +78,7 @@ Short, direct, human. Kenya-first framing for a Kenyan audience ("MPs", "Senate"
 
 ## Data conventions
 
-- The database is shared with odnelazm (migrations live there, not here). Schema questions go to that repo.
+- The database is shared with msingi (migrations live there, not here). Schema questions go to that repo.
 - AI summaries carry lifecycle columns (`*_generated_at`, `*_stale_at`) and a model name; render the model with `ModelBadge` and trust the pipeline to refresh stale text.
 - The sitting route is UUID-based (`/sittings/:id`) with 308 redirects from legacy slug URLs; member and bill routes are UUID too. `resolveLegacySittingSuffix` in the queries module handles old mzalendo-style URLs.
 
@@ -87,11 +87,11 @@ Short, direct, human. Kenya-first framing for a Kenyan audience ("MPs", "Senate"
 - Conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`); merged PRs append the number. Work lands through PRs into `main` (squash-merged).
 - Before pushing: `npm run lint`, `npm run format`, `npm run build` (with the placeholder `DATABASE_URL` CI uses). All three must pass; CI runs exactly these.
 - PR and issue text is plain technical writing for the whole team: state what changed and why in direct sentences, skip marketing tone and filler phrases, and prefer bullets for lists of changes or options. Keep the first paragraph a summary a reviewer can act on.
-- Never edit `app/types/generated/` by hand; run `make sync-types` and commit the diff. When odnelazm struct changes land, this repo needs a follow-up sync PR.
+- Never edit `app/types/generated/` by hand; run `make sync-types` and commit the diff. When msingi struct changes land, this repo needs a follow-up sync PR.
 
 ## Working with the sibling repo
 
-odnelazm (the Rust pipeline that fills this database) is expected as a sibling checkout at `../odnelazm` for `make sync-types`, but nothing else depends on it. The contract between the repos is:
+msingi (the Rust pipeline that fills this database) is expected as a sibling checkout at `../msingi` for `make sync-types`, but nothing else depends on it. The contract between the repos is:
 - the generated transcript types in `app/types/generated/` (re-sync after struct changes),
-- the shared PostgreSQL schema (odnelazm owns migrations),
+- the shared PostgreSQL schema (msingi owns migrations),
 - the `sitting_section_timestamps` and transcript segment tables its youtube enrichment fills.
