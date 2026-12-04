@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Data pipeline (msingi)
+    url: https://github.com/mwananchi-tech/msingi/issues/new
+    about: Problems with scraping, parsing or enrichment code itself. Wrong information you see on Bunge Hub goes in a Content or AI issue here.
+  - name: Security issue
+    url: https://github.com/mwananchi-tech/bunge-hub/blob/main/CONTRIBUTING.md#reporting-problems
+    about: Please do not open a public issue. See how to report it privately.

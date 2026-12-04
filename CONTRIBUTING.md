@@ -44,8 +44,13 @@ Follow [Local development](README.md#local-development) in the README: start Pos
 
 ## Reporting problems
 
-- Bugs, wrong data, a misleading summary or a bad news link: [open an issue](https://github.com/mwananchi-tech/bunge-hub/issues/new) with the page URL and what you expected.
-- Security issues: please do not open a public issue. Contact a maintainer privately instead.
+[Open an issue](https://github.com/mwananchi-tech/bunge-hub/issues/new/choose) and pick the template that fits:
+
+- **Bug report:** something on the site is broken.
+- **Feature request:** something new, or a better way to do something.
+- **Content or AI issue:** information is wrong or missing, or an AI summary or news link is inaccurate.
+
+Security issues: please do not open a public issue. Contact a maintainer privately instead.
 
 ## Licence
 
