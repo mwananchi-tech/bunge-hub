@@ -17,6 +17,7 @@ import { BillStageBadge, formatStageDate } from "~/components/BillStageBadge";
 import { MarkdownContent } from "~/components/MarkdownContent";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
+import { NewsCoverage } from "~/components/NewsCoverage";
 import { getFromParam } from "~/lib/navigation";
 import {
   type BillJourneyItem,
@@ -24,6 +25,7 @@ import {
   getBill,
   getBillJourney,
 } from "~/lib/queries/bills.server";
+import { getBillNews } from "~/lib/queries/news.server";
 import { resolveSourceUrl, sourceHost } from "~/lib/source-urls";
 import { useResolvedTheme } from "~/lib/theme";
 
@@ -43,9 +45,9 @@ const STAGE_COLORS: Record<string, string> = {
 export async function loader({ params, request }: Route.LoaderArgs) {
   const bill = await getBill(params.id!);
   if (!bill) throw data("Bill not found", { status: 404 });
-  const journey = await getBillJourney(params.id!);
+  const [journey, news] = await Promise.all([getBillJourney(params.id!), getBillNews(params.id!)]);
   const from = getFromParam(new URL(request.url), "/bills");
-  return { bill, journey, from };
+  return { bill, journey, news, from };
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -158,7 +160,7 @@ function buildFlow(journey: BillJourneyItem[]): { nodes: BillNode[]; edges: Edge
 }
 
 export default function BillDetail({ loaderData }: Route.ComponentProps) {
-  const { bill, journey, from } = loaderData;
+  const { bill, journey, news, from } = loaderData;
   const resolvedTheme = useResolvedTheme();
   const [selected, setSelected] = useState<BillJourneyItem | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -316,6 +318,8 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
           </p>
         )}
       </div>
+
+      <NewsCoverage stories={news} />
 
       {journey.length === 0 ? (
         <p style={{ color: "var(--color-muted)" }}>No journey data yet.</p>
