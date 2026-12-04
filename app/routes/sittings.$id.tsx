@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, data, redirect, useLocation, useNavigate } from "react-router";
 
-import { MarkdownContent } from "~/components/MarkdownContent";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
 import { NoVideoThumbnail } from "~/components/NoVideoThumbnail";
@@ -9,6 +8,7 @@ import { PreviewChips } from "~/components/PreviewChips";
 import { SeatChip } from "~/components/SeatChip";
 import { SittingVideoPlayer, formatTimestamp } from "~/components/SittingVideoPlayer";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { MarkdownContent } from "~/components/ui/MarkdownContent";
 import { memberSeat } from "~/lib/member-seat";
 import {
   getSittingById,

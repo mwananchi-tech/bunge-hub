@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, data } from "react-router";
 
-import { MarkdownContent } from "~/components/MarkdownContent";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
 import { NewsCoverage } from "~/components/NewsCoverage";
 import { Button, ButtonLink, buttonClasses } from "~/components/ui/Button";
+import { MarkdownContent } from "~/components/ui/MarkdownContent";
 import { getFromParam } from "~/lib/navigation";
 import { getTopicNews } from "~/lib/queries/news.server";
 import { getTopic, getTopicSpeakers } from "~/lib/queries/topics.server";

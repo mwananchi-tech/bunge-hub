@@ -1,9 +1,9 @@
 import { Form } from "react-router";
 
 import { NoVideoThumbnail } from "~/components/NoVideoThumbnail";
-import { Pagination } from "~/components/Pagination";
 import { PreviewChips, type PreviewItem } from "~/components/PreviewChips";
 import { Button, ButtonLink, buttonClasses } from "~/components/ui/Button";
+import { Pagination } from "~/components/ui/Pagination";
 import { countSittings, listSittings } from "~/lib/queries/sittings.server";
 import { resolveSourceUrl, sourceHost } from "~/lib/source-urls";
 import { youtubeThumbnail } from "~/lib/youtube";
