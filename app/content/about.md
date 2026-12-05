@@ -45,7 +45,7 @@ Keep these in mind when reading Bunge Hub:
 
 - **Treat everything here as raw data from the Hansard.** [msingi](https://github.com/mwananchi-tech/msingi), a program, structures each transcript directly from the Hansard into members, bills and topics. No person reviews it before it appears here. Bunge Hub makes no claim that what you read is factual: it shows what was said in Parliament, not whether it is true, and it is not Parliament's official record.
 - **Names are not always consistent.** A member's name may be spelled differently between sittings, or recorded only by role, like "Hon. Chairperson". Those cannot always be linked to the right profile.
-- **Some bill debates may be missed or mislabelled.** Bills are picked out of the transcript headings.
+- **Some bill debates may be missed or mislabelled.** Bills are picked out of the transcript headings, which name the day's agenda item rather than the bill, like "Committee Of The Whole House The Finance Bill". msingi regularly tidies these names: it strips the procedural wording, uses the official title from Mzalendo's bills tracker when the bill numbers match, and merges entries that turn out to be the same bill. This is done by fixed rules, not by AI or a person, and a bill the tracker does not list keeps the cleaned-up name from the transcript.
 - **A bill's status comes from Mzalendo's bills tracker.** If the tracker has no record of a bill, we show no status rather than guess.
 - **News coverage starts from December 2026**, when we began collecting stories, and only covers the outlets listed above. A bill or topic with no stories shown may still have been in the news.
 - **If a sitting is not on Mzalendo yet, it is not here yet.**
