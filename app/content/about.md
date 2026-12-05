@@ -41,8 +41,9 @@ An AI model also picks which news stories appear on a bill or topic. It reads ea
 
 ## Good to know
 
-A program reads the transcripts, not a person, so a few things can slip:
+Keep these in mind when reading Bunge Hub:
 
+- **Treat everything here as raw data from the Hansard.** [msingi](https://github.com/mwananchi-tech/msingi), a program, structures each transcript directly from the Hansard into members, bills and topics. No person reviews it before it appears here. Bunge Hub makes no claim that what you read is factual: it shows what was said in Parliament, not whether it is true, and it is not Parliament's official record.
 - **Names are not always consistent.** A member's name may be spelled differently between sittings, or recorded only by role, like "Hon. Chairperson". Those cannot always be linked to the right profile.
 - **Some bill debates may be missed or mislabelled.** Bills are picked out of the transcript headings.
 - **A bill's status comes from Mzalendo's bills tracker.** If the tracker has no record of a bill, we show no status rather than guess.
