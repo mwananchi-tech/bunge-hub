@@ -7,6 +7,7 @@ import { NoVideoThumbnail } from "~/components/NoVideoThumbnail";
 import { PreviewChips } from "~/components/PreviewChips";
 import { SeatChip } from "~/components/SeatChip";
 import { SittingVideoPlayer, formatTimestamp } from "~/components/SittingVideoPlayer";
+import { Breadcrumb } from "~/components/ui/Breadcrumb";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { MarkdownContent } from "~/components/ui/MarkdownContent";
 import { memberSeat } from "~/lib/member-seat";
@@ -158,19 +159,7 @@ export default function SittingDetail({ loaderData }: Route.ComponentProps) {
         {/* Header */}
         <div className="mb-12">
           <BackToSittings />
-          <nav aria-label="Breadcrumb" className="mb-2 text-sm text-muted">
-            <ol className="flex flex-wrap items-center gap-1.5">
-              <li>
-                <Link to="/sittings" className="hover:text-accent hover:underline">
-                  Sittings
-                </Link>
-              </li>
-              <li aria-hidden="true">/</li>
-              <li aria-current="page" className="font-medium text-text">
-                Sitting overview
-              </li>
-            </ol>
-          </nav>
+          <Breadcrumb trail={[{ label: "Sittings", to: "/sittings" }]} current="Sitting overview" />
           <h1 className="font-serif text-3xl mb-1">
             {s.house}
             {s.sessionType && <span className="text-muted"> · {s.sessionType}</span>}

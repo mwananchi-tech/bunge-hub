@@ -1,6 +1,7 @@
 import { Link, data, redirect } from "react-router";
 
 import { MemberAvatar } from "~/components/MemberAvatar";
+import { Breadcrumb } from "~/components/ui/Breadcrumb";
 import { InfoTooltip } from "~/components/ui/InfoTooltip";
 import { Pagination } from "~/components/ui/Pagination";
 import { formatMemberName } from "~/lib/member-name";
@@ -149,13 +150,11 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="page-frame py-12">
-      <div className="text-sm mb-6" style={{ color: "var(--color-muted)" }}>
-        <Link to={loaderData.from} className="hover:underline">
-          Members
-        </Link>
-        {" / "}
-        <span>{displayName}</span>
-      </div>
+      <Breadcrumb
+        className="mb-6"
+        trail={[{ label: "Members", to: loaderData.from }]}
+        current={displayName}
+      />
 
       {/* Header */}
       <div className="flex gap-6 mb-10">

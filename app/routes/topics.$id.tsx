@@ -4,6 +4,7 @@ import { Link, data } from "react-router";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
 import { NewsCoverage } from "~/components/NewsCoverage";
+import { Breadcrumb } from "~/components/ui/Breadcrumb";
 import { Button, ButtonLink, buttonClasses } from "~/components/ui/Button";
 import { MarkdownContent } from "~/components/ui/MarkdownContent";
 import { getFromParam } from "~/lib/navigation";
@@ -87,13 +88,7 @@ export default function TopicDetail({ loaderData }: Route.ComponentProps) {
       <div className="max-w-4xl">
         {/* Header */}
         <div className="mb-8">
-          <div className="text-sm mb-2" style={{ color: "var(--color-muted)" }}>
-            <Link to={from} className="hover:underline">
-              Topics
-            </Link>
-            {" / "}
-            <span>{t.sectionType}</span>
-          </div>
+          <Breadcrumb trail={[{ label: "Topics", to: from }]} current={t.sectionType} />
           <h1 className="font-serif text-3xl mb-3 leading-snug">{t.title}</h1>
           <div
             className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm mb-5"
