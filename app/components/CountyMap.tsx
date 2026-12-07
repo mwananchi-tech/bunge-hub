@@ -1,12 +1,13 @@
 /**
  * The county map on the Members page. Hover a county (mouse) for a small card
- * saying who represents it; click or tap it to zoom in, see its constituencies
- * as dots, and list everyone who represents it in the panel beside (web) or
+ * saying who represents it; click or tap it to zoom in, see its MPs' faces on
+ * their constituencies, and list everyone who represents it in the panel beside (web) or
  * below (phone) the map.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 
+import { type Face, MapFaces, toPixels } from "~/components/MapFaces";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { SeatChip } from "~/components/SeatChip";
 import {
@@ -26,6 +27,8 @@ import type { MapMember } from "~/lib/queries/members.server";
 
 const FULL_VIEW = `0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`;
 const CARD_WIDTH = 240;
+const NO_ROWS: Row[] = [];
+const NO_DOTS: { name: string; x: number; y: number }[] = [];
 
 interface Row {
   member: MapMember;
@@ -103,11 +106,27 @@ export function CountyMap({
   const [activePlace, setActivePlace] = useState<string | null>(null);
 
   const boxRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
+  /** Size of the map drawing, to place faces over it in pixels. */
+  const [mapSize, setMapSize] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const el = mapRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() =>
+      setMapSize({ width: el.clientWidth, height: el.clientHeight })
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const cardRef = useRef<HTMLDivElement>(null);
 
   /* Zoom: ease the viewBox from where it is to the picked county. */
   const target = selected && COUNTY_BY_KEY.has(selected) ? selected : null;
-  const targetView = target ? zoomViewBox(COUNTY_BY_KEY.get(target)!.box) : FULL_VIEW;
+  /* The map box is wider than Kenya on a laptop, so frame the county to the
+     box's own shape and let it fill the space. */
+  // Rounded so a pixel of change in height never re-frames the county.
+  const boxRatio = mapSize ? Math.round((mapSize.width / mapSize.height) * 20) / 20 : undefined;
+  const targetView = target ? zoomViewBox(COUNTY_BY_KEY.get(target)!.box, boxRatio) : FULL_VIEW;
   const [viewBox, setViewBox] = useState(targetView);
   const viewRef = useRef(targetView);
   useEffect(() => {
@@ -163,9 +182,26 @@ export function CountyMap({
     setHover({ key, x: clientX - rect.left, y: clientY - rect.top });
   }
 
-  const rows = selected ? (rowsByCounty.get(selected) ?? []) : [];
+  const rows = selected ? (rowsByCounty.get(selected) ?? NO_ROWS) : NO_ROWS;
   const hoverRows = hover ? (rowsByCounty.get(hover.key) ?? []) : [];
-  const dots = target ? (CONSTITUENCIES_BY_COUNTY.get(target) ?? []) : [];
+  const dots = target ? (CONSTITUENCIES_BY_COUNTY.get(target) ?? NO_DOTS) : NO_DOTS;
+  /* Faces appear once the zoom has settled, so they never slide around. */
+  const settled = viewBox === targetView;
+  const faces = useMemo<Face[]>(() => {
+    if (!target || !mapSize) return [];
+    const mps = new Map(
+      rows.filter((r) => r.kind === "mp" && r.place).map((r) => [countyKey(r.place!), r])
+    );
+    const withMp = dots.filter((d) => mps.has(countyKey(d.name)));
+    const points = toPixels(targetView, mapSize, withMp);
+    return withMp.map((d, i) => ({
+      key: countyKey(d.name),
+      place: d.name,
+      row: mps.get(countyKey(d.name))!,
+      ...points[i],
+    }));
+  }, [target, targetView, mapSize, rows, dots]);
+  const faceKeys = new Set(faces.map((f) => f.key));
   const vbWidth = Number(viewBox.split(" ")[2]);
   const dotRadius = vbWidth / 100;
   const hasDiaspora = rowsByCounty.has(DIASPORA_KEY);
@@ -208,83 +244,98 @@ export function CountyMap({
             )}
           </div>
 
-          <svg
-            viewBox={viewBox}
-            className="block h-auto w-full lg:h-[520px]"
-            role="group"
-            aria-label="Map of Kenya's 47 counties"
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && selected) pick(null);
-            }}
-          >
-            {COUNTIES.map((county) => {
-              const count = rowsByCounty.get(county.key)?.length ?? 0;
-              const state =
-                selected === county.key
-                  ? "selected"
-                  : selected
-                    ? "dimmed"
-                    : hover?.key === county.key
-                      ? "hovered"
-                      : undefined;
-              return (
-                <path
-                  key={county.key}
-                  d={county.path}
-                  className="county-path"
-                  data-state={state}
-                  role="button"
-                  tabIndex={0}
-                  aria-pressed={selected === county.key}
-                  aria-label={`${county.name} County, ${count} member${count === 1 ? "" : "s"}`}
-                  onClick={() => pick(county.key)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      pick(county.key);
-                    }
-                  }}
-                  onMouseMove={(e) => {
-                    if (!selected) hoverAt(county.key, e.clientX, e.clientY);
-                  }}
-                  onFocus={(e) => {
-                    if (selected) return;
-                    const r = e.currentTarget.getBoundingClientRect();
-                    hoverAt(county.key, r.right, r.top + 10);
-                  }}
-                  onBlur={() => setHover(null)}
-                />
-              );
-            })}
-
-            {dots.map((dot) => {
-              const key = countyKey(dot.name);
-              const on = activePlace === key;
-              return (
-                <g key={dot.name} aria-hidden="true">
-                  <circle
-                    className="constituency-dot"
-                    data-on={on ? "1" : undefined}
-                    cx={dot.x}
-                    cy={dot.y}
-                    r={dotRadius}
-                    onMouseEnter={() => setActivePlace(key)}
-                    onMouseLeave={() => setActivePlace(null)}
+          <div ref={mapRef} className="relative">
+            <svg
+              viewBox={viewBox}
+              className="block h-auto w-full lg:h-[520px]"
+              role="group"
+              aria-label="Map of Kenya's 47 counties"
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && selected) pick(null);
+              }}
+            >
+              {COUNTIES.map((county) => {
+                const count = rowsByCounty.get(county.key)?.length ?? 0;
+                const state =
+                  selected === county.key
+                    ? "selected"
+                    : selected
+                      ? "dimmed"
+                      : hover?.key === county.key
+                        ? "hovered"
+                        : undefined;
+                return (
+                  <path
+                    key={county.key}
+                    d={county.path}
+                    className="county-path"
+                    data-state={state}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selected === county.key}
+                    aria-label={`${county.name} County, ${count} member${count === 1 ? "" : "s"}`}
+                    onClick={() => pick(county.key)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        pick(county.key);
+                      }
+                    }}
+                    onMouseMove={(e) => {
+                      if (!selected) hoverAt(county.key, e.clientX, e.clientY);
+                    }}
+                    onFocus={(e) => {
+                      if (selected) return;
+                      const r = e.currentTarget.getBoundingClientRect();
+                      hoverAt(county.key, r.right, r.top + 10);
+                    }}
+                    onBlur={() => setHover(null)}
                   />
-                  {on && (
-                    <text
-                      className="constituency-label"
-                      x={dot.x + dotRadius * 1.6}
-                      y={dot.y + dotRadius * 0.8}
-                      fontSize={vbWidth / 40}
-                    >
-                      {dot.name}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-          </svg>
+                );
+              })}
+
+              {dots.map((dot) => {
+                const key = countyKey(dot.name);
+                // Constituencies with an MP show a face instead, once settled.
+                if (settled && faceKeys.has(key)) return null;
+                const on = activePlace === key;
+                return (
+                  <g key={dot.name} aria-hidden="true">
+                    <circle
+                      className="constituency-dot"
+                      data-on={on ? "1" : undefined}
+                      cx={dot.x}
+                      cy={dot.y}
+                      r={dotRadius}
+                      onMouseEnter={() => setActivePlace(key)}
+                      onMouseLeave={() => setActivePlace(null)}
+                    />
+                    {on && (
+                      <text
+                        className="constituency-label"
+                        x={dot.x + dotRadius * 1.6}
+                        y={dot.y + dotRadius * 0.8}
+                        fontSize={vbWidth / 40}
+                      >
+                        {dot.name}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+            {target && settled && mapSize && faces.length > 0 && (
+              <MapFaces
+                key={target}
+                faces={faces}
+                county={target}
+                activePlace={activePlace}
+                onActivePlace={setActivePlace}
+                boxWidth={mapSize.width}
+                boxHeight={mapSize.height}
+              />
+            )}
+          </div>
 
           {hover && !selected && (
             <div
@@ -305,7 +356,7 @@ export function CountyMap({
                 </span>
               </div>
               <div className="mt-0.5 text-xs text-muted">{seatMix(hoverRows)}</div>
-              <div className="mt-2.5 text-xs font-medium text-accent">Click to see everyone →</div>
+              <div className="mt-2.5 text-xs font-medium text-accent">Click to view more</div>
             </div>
           )}
         </div>
@@ -374,6 +425,11 @@ export function CountyMap({
                                   {row.kind === "mp" ? row.place : (row.member.party ?? "")}
                                 </span>
                               </span>
+                              {row.kind === "mp" && row.member.party && (
+                                <span className="mt-0.5 block truncate text-xs text-muted">
+                                  {row.member.party}
+                                </span>
+                              )}
                             </span>
                           </Link>
                         </li>
