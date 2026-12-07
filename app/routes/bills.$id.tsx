@@ -544,14 +544,7 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                     {shownCount < selected.speakers.length && (
                       <button
                         onClick={() => setShownCount((c) => c + BATCH)}
-                        className="text-xs w-full py-1.5 rounded transition-colors"
-                        style={{
-                          border: "1px solid var(--color-border)",
-                          color: "var(--color-muted)",
-                          backgroundColor: "var(--color-surface)",
-                        }}
-                        onMouseEnter={(e) => (e.currentTarget.style.color = "var(--color-accent)")}
-                        onMouseLeave={(e) => (e.currentTarget.style.color = "var(--color-muted)")}
+                        className="text-xs w-full py-1.5 rounded border border-border bg-surface text-muted transition-colors hover:text-accent"
                       >
                         + {Math.min(BATCH, selected.speakers.length - shownCount)} more contributors
                       </button>

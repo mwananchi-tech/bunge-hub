@@ -279,10 +279,7 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
                 <Link
                   key={i}
                   to={`/members?committee=${encodeURIComponent(slug)}&house=${encodeURIComponent(m.house)}`}
-                  className="text-xs px-2 py-1 rounded transition-colors"
-                  style={{ border: "1px solid var(--color-border)", color: "var(--color-muted)" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--color-accent)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--color-border)")}
+                  className="text-xs px-2 py-1 rounded border border-border text-muted transition-colors hover:border-accent"
                 >
                   {clean}
                 </Link>
