@@ -29,10 +29,13 @@ export type TopicTime = {
 };
 
 /* A chairing turn is labelled with the role only, optionally followed by the
-   name in brackets: "Hon. Speaker", "The Temporary Speaker (Hon. Omboko Milemba)".
-   MPs addressing the chair ("Hon. Speaker, I beg to...") do not match. */
-const CHAIR_TURN =
-  /^(?:hon\.?\s+)?(?:the\s+)?((?:temporary\s+|deputy\s+)*(?:speaker|chair(?:man|person|lady|woman)?))\s*(?:\([^)]*\))?\s*$/i;
+   name in brackets: "Hon. Speaker", "The Temporary Speaker (Hon. Omboko Milemba)",
+   "The Temporary Speaker (Hon. (Dr) Rachael Nyamai)". The brackets can nest, so
+   anything in brackets at the end is allowed. MPs addressing the chair
+   ("Hon. Speaker, I beg to...") do not match. Also used in SQL (see
+   getMemberActivity), so keep it to syntax Postgres understands too. */
+export const CHAIR_TURN =
+  /^(?:hon\.?\s+)?(?:the\s+)?((?:temporary\s+|deputy\s+)*(?:speaker|chair(?:man|person|lady|woman)?))\s*(?:\(.*\))?\s*$/i;
 
 /** Opening rituals and closing, left out of the topic chart */
 const PROCEDURAL = new Set(["OPENING", "PRAYERS", "QUORUM", "ADJOURNMENT"]);
