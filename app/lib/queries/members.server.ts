@@ -43,33 +43,56 @@ export async function getCommitteesByHouse(house?: string) {
   });
 }
 
+/** A ranked list (any sort but A to Z) covers the same people as Member
+ *  activity: serving members, Speakers left out. Otherwise "View all" would
+ *  open with the Speaker on top and former members at the bottom. */
+function rankedFilter(sort: MemberSort | undefined) {
+  return sort && sort !== "name"
+    ? db`AND m.standing_end IS NULL
+        AND coalesce(m.role, '') !~* 'speaker'
+        AND coalesce(m.constituency, '') !~* 'speaker'`
+    : db``;
+}
+
 export async function countMembers({
   house,
   q,
   committee,
   memberType,
-}: { house?: string; q?: string; committee?: string; memberType?: MemberType } = {}) {
-  return cached("members.countMembers", { house, q, committee, memberType }, TTL.list, async () => {
-    const houseFilter = house ? db`AND m.house = ${house}` : db``;
-    const searchFilter = q
-      ? db`AND (m.name ILIKE ${"%" + q + "%"} OR m.party ILIKE ${"%" + q + "%"} OR m.constituency ILIKE ${"%" + q + "%"} OR m.county ILIKE ${"%" + q + "%"})`
-      : db``;
-    const committeeWhere = committeeFilter(committee);
-    const typeFilter =
-      memberType === "nominated"
-        ? db`AND m.constituency ILIKE ${"nominated%"}`
-        : memberType === "woman-rep"
-          ? db`AND m.constituency ILIKE ${"Woman Representative%"}`
-          : memberType === "elected"
-            ? db`AND m.constituency NOT ILIKE ${"nominated%"} AND (m.constituency NOT ILIKE ${"Woman Representative%"} OR m.constituency IS NULL)`
-            : db``;
-    const [r] = await db`
+  sort,
+}: {
+  house?: string;
+  q?: string;
+  committee?: string;
+  memberType?: MemberType;
+  sort?: MemberSort;
+} = {}) {
+  return cached(
+    "members.countMembers",
+    { house, q, committee, memberType, sort },
+    TTL.list,
+    async () => {
+      const houseFilter = house ? db`AND m.house = ${house}` : db``;
+      const searchFilter = q
+        ? db`AND (m.name ILIKE ${"%" + q + "%"} OR m.party ILIKE ${"%" + q + "%"} OR m.constituency ILIKE ${"%" + q + "%"} OR m.county ILIKE ${"%" + q + "%"})`
+        : db``;
+      const committeeWhere = committeeFilter(committee);
+      const typeFilter =
+        memberType === "nominated"
+          ? db`AND m.constituency ILIKE ${"nominated%"}`
+          : memberType === "woman-rep"
+            ? db`AND m.constituency ILIKE ${"Woman Representative%"}`
+            : memberType === "elected"
+              ? db`AND m.constituency NOT ILIKE ${"nominated%"} AND (m.constituency NOT ILIKE ${"Woman Representative%"} OR m.constituency IS NULL)`
+              : db``;
+      const [r] = await db`
     SELECT count(*)::int AS n FROM members m
     WHERE m.parliament = '13th-parliament'
-    ${houseFilter} ${searchFilter} ${committeeWhere} ${typeFilter}
+    ${houseFilter} ${searchFilter} ${committeeWhere} ${typeFilter} ${rankedFilter(sort)}
   `;
-    return r.n as number;
-  });
+      return r.n as number;
+    }
+  );
 }
 
 export async function listMembers({
@@ -140,6 +163,7 @@ export async function listMembers({
     ${typeFilter}
     ${searchFilter}
     ${committeeWhere}
+    ${rankedFilter(sort)}
     GROUP BY m.id
     ${orderBy}
     LIMIT ${limit + 1} OFFSET ${offset}

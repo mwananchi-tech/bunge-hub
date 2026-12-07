@@ -9,7 +9,11 @@ import { Link } from "react-router";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { formatMemberName } from "~/lib/member-name";
 import { memberSeat } from "~/lib/member-seat";
-import type { MemberActivity as Activity, ActivityKind } from "~/lib/queries/members.server";
+import type {
+  MemberActivity as Activity,
+  ActivityKind,
+  MemberSort,
+} from "~/lib/queries/members.server";
 
 const KINDS: { id: ActivityKind; label: string; note: string }[] = [
   {
@@ -30,9 +34,16 @@ const KINDS: { id: ActivityKind; label: string; note: string }[] = [
 ];
 
 const HOUSES = [
-  { id: "mps", label: "MPs", plural: "MPs" },
-  { id: "senators", label: "Senators", plural: "Senators" },
+  { id: "mps", label: "MPs", plural: "MPs", house: "National Assembly" },
+  { id: "senators", label: "Senators", plural: "Senators", house: "Senate" },
 ] as const;
+
+/** The full Members list sort that matches each ranking, for "View all". */
+const LIST_SORT: Record<ActivityKind, MemberSort> = {
+  "most-active": "most-active",
+  "least-active": "least-active",
+  "most-bills": "most-sponsored",
+};
 
 /** Show this many on phones until "Show all 10" is tapped. */
 const PHONE_COUNT = 5;
@@ -43,7 +54,13 @@ export function MemberActivity({ activity }: { activity: Activity }) {
   const [showAll, setShowAll] = useState(false);
   const current = KINDS.find((k) => k.id === kind)!;
   const members = activity.top[house][kind];
-  const houseLabel = HOUSES.find((h) => h.id === house)!.plural;
+  const currentHouse = HOUSES.find((h) => h.id === house)!;
+  const houseLabel = currentHouse.plural;
+  const viewAll = `/members?${new URLSearchParams({
+    view: "list",
+    house: currentHouse.house,
+    sort: LIST_SORT[kind],
+  })}`;
   // Too few to rank: say so instead of listing a handful.
   const tooFewBills = kind === "most-bills" && members.length < 10;
 
@@ -61,7 +78,8 @@ export function MemberActivity({ activity }: { activity: Activity }) {
           </h2>
           <p className="mt-1 text-xs text-muted">{current.note}</p>
         </div>
-        <SortMenu
+        <RankMenu
+          options={KINDS}
           value={kind}
           onChange={(next) => {
             setKind(next);
@@ -164,23 +182,33 @@ export function MemberActivity({ activity }: { activity: Activity }) {
           )}
         </>
       )}
+      {/* The whole House in this order, where filters and search still work */}
+      <Link
+        to={viewAll}
+        className="mt-1 inline-flex min-h-11 items-center text-[13px] font-medium text-accent hover:underline md:min-h-8"
+      >
+        View all {houseLabel} →
+      </Link>
     </section>
   );
 }
 
-/** One button that opens a small menu of rankings. Closes on pick, on Escape
- *  and on a click anywhere else. */
-function SortMenu({
+/** One button that opens a small menu of rankings, named after the one that
+ *  is on. Closes on pick, on Escape and on a click anywhere else. Used here
+ *  and above the full Members list, so ranking never lives in Filters. */
+export function RankMenu<T extends string>({
+  options,
   value,
   onChange,
 }: {
-  value: ActivityKind;
-  onChange: (kind: ActivityKind) => void;
+  options: readonly { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const current = KINDS.find((k) => k.id === value)!;
+  const current = options.find((k) => k.id === value) ?? options[0];
 
   useEffect(() => {
     if (!open) return;
@@ -226,7 +254,7 @@ function SortMenu({
           aria-label="Rank members by"
           className="absolute right-0 top-full z-20 mt-1 min-w-52 rounded-lg border border-border bg-bg p-1 shadow-lg"
         >
-          {KINDS.map((k) => (
+          {options.map((k) => (
             <button
               key={k.id}
               type="button"
