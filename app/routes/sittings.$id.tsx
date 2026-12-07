@@ -314,10 +314,14 @@ const TOP_COUNT = 6;
 const TOP_TOPICS = 8;
 
 /** What to call the people who spoke: Senators in the Senate, MPs in the
- *  National Assembly. `one` and `many` are the singular and plural. */
+ *  National Assembly, members at a joint sitting of both. `one` and `many`
+ *  are the singular and plural. */
 type Speakers = { one: string; many: string };
-const speakersFor = (house: string): Speakers =>
-  house === "Senate" ? { one: "Senator", many: "Senators" } : { one: "MP", many: "MPs" };
+const speakersFor = (house: string): Speakers => {
+  if (house === "Senate") return { one: "Senator", many: "Senators" };
+  if (house === "Joint Sitting") return { one: "Member", many: "Members" };
+  return { one: "MP", many: "MPs" };
+};
 
 /* Ranked list of members with a bar for their share of words. */
 function ContributorList({

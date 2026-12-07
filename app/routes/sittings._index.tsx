@@ -4,6 +4,7 @@ import { NoVideoThumbnail } from "~/components/NoVideoThumbnail";
 import { PreviewChips, type PreviewItem } from "~/components/PreviewChips";
 import { Button, ButtonLink, buttonClasses } from "~/components/ui/Button";
 import { Pagination } from "~/components/ui/Pagination";
+import { houseDotClass } from "~/lib/house";
 import { countSittings, listSittings } from "~/lib/queries/sittings.server";
 import { resolveSourceUrl, sourceHost } from "~/lib/source-urls";
 import { youtubeThumbnail } from "~/lib/youtube";
@@ -71,6 +72,7 @@ const HOUSES = [
   { value: "", label: "All" },
   { value: "National Assembly", label: "National Assembly" },
   { value: "Senate", label: "Senate" },
+  { value: "Joint Sitting", label: "Joint Sitting" },
 ];
 
 function formatDate(date: string | Date) {
@@ -202,9 +204,7 @@ export default function SittingsIndex({ loaderData }: Route.ComponentProps) {
                 <h2 className="font-serif text-[22px] font-semibold leading-tight">
                   <span
                     aria-hidden="true"
-                    className={`mr-2 inline-block h-2 w-2 -translate-y-0.5 rounded-full align-middle ${
-                      s.house === "Senate" ? "bg-secondary" : "bg-accent"
-                    }`}
+                    className={`mr-2 inline-block h-2 w-2 -translate-y-0.5 rounded-full align-middle ${houseDotClass(s.house)}`}
                   />
                   {s.house}
                   {s.sessionType && (
