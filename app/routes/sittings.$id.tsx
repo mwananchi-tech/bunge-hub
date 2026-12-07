@@ -236,7 +236,7 @@ export default function SittingDetail({ loaderData }: Route.ComponentProps) {
         </div>
 
         {/* 3. Sitting overview */}
-        <SittingOverview stats={stats} />
+        <SittingOverview stats={stats} house={s.house} />
 
         {/* Transcript */}
         <div className="text-xs font-medium uppercase tracking-widest mb-6 text-muted">
@@ -313,17 +313,25 @@ function SittingVideo({
 const TOP_COUNT = 6;
 const TOP_TOPICS = 8;
 
-/* Ranked list of MPs with a bar for their share of words. */
+/** What to call the people who spoke: Senators in the Senate, MPs in the
+ *  National Assembly. `one` and `many` are the singular and plural. */
+type Speakers = { one: string; many: string };
+const speakersFor = (house: string): Speakers =>
+  house === "Senate" ? { one: "Senator", many: "Senators" } : { one: "MP", many: "MPs" };
+
+/* Ranked list of members with a bar for their share of words. */
 function ContributorList({
   id,
   title,
   note,
   ranked,
+  speakers,
 }: {
   id: string;
   title: string;
   note: string;
   ranked: Contributor[];
+  speakers: Speakers;
 }) {
   const [showAll, setShowAll] = useState(false);
   if (ranked.length === 0) return null;
@@ -389,7 +397,7 @@ function ContributorList({
 
       {ranked.length > TOP_COUNT && (
         <Button size="sm" className="mt-3" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? `Show top ${TOP_COUNT}` : `Show all ${ranked.length} MPs`}
+          {showAll ? `Show top ${TOP_COUNT}` : `Show all ${ranked.length} ${speakers.many}`}
         </Button>
       )}
     </section>
@@ -408,7 +416,7 @@ function Stat({ value, label }: { value: number; label: string }) {
 /* Horizontal bar list: one bar per agenda item, longest debate first.
    Single series, so one colour (accent) and no legend; each row is also plain
    text, which doubles as the table view for screen readers. */
-function TopicChart({ topics }: { topics: TopicTime[] }) {
+function TopicChart({ topics, speakers }: { topics: TopicTime[]; speakers: Speakers }) {
   const [showAll, setShowAll] = useState(false);
   if (topics.length === 0) return null;
   const shown = showAll ? topics : topics.slice(0, TOP_TOPICS);
@@ -434,12 +442,13 @@ function TopicChart({ topics }: { topics: TopicTime[] }) {
           return (
             <li
               key={t.label + t.words}
-              title={`${t.label}: ${t.words.toLocaleString("en-KE")} words by ${t.mps} MPs`}
+              title={`${t.label}: ${t.words.toLocaleString("en-KE")} words by ${t.mps} ${t.mps === 1 ? speakers.one : speakers.many}`}
             >
               <div className="flex items-baseline justify-between gap-4 text-sm">
                 <span className="min-w-0">{label}</span>
                 <span className="shrink-0 text-xs tabular-nums text-muted">
-                  {t.words.toLocaleString("en-KE")} words · {t.mps} {t.mps === 1 ? "MP" : "MPs"}
+                  {t.words.toLocaleString("en-KE")} words · {t.mps}{" "}
+                  {t.mps === 1 ? speakers.one : speakers.many}
                 </span>
               </div>
               <div className="mt-1 h-2 rounded-r bg-surface">
@@ -461,8 +470,15 @@ function TopicChart({ topics }: { topics: TopicTime[] }) {
   );
 }
 
-/* Version B: totals, who chaired, where the time went, then the debating MPs */
-function SittingOverview({ stats }: { stats: ReturnType<typeof analyseSitting> }) {
+/* Version B: totals, who chaired, where the time went, then who debated */
+function SittingOverview({
+  stats,
+  house,
+}: {
+  stats: ReturnType<typeof analyseSitting>;
+  house: string;
+}) {
+  const speakers = speakersFor(house);
   if (stats.totals.contributions === 0) return null;
   return (
     <section aria-labelledby="sitting-overview" className="mb-14 space-y-10">
@@ -473,7 +489,7 @@ function SittingOverview({ stats }: { stats: ReturnType<typeof analyseSitting> }
         <div className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-border bg-border">
           <Stat
             value={stats.totals.mps}
-            label={stats.totals.mps === 1 ? "MP spoke" : "MPs spoke"}
+            label={`${stats.totals.mps === 1 ? speakers.one : speakers.many} spoke`}
           />
           <Stat value={stats.totals.contributions} label="contributions" />
           <Stat value={stats.totals.words} label="words spoken" />
@@ -509,13 +525,14 @@ function SittingOverview({ stats }: { stats: ReturnType<typeof analyseSitting> }
         </div>
       )}
 
-      <TopicChart topics={stats.topics} />
+      <TopicChart topics={stats.topics} speakers={speakers} />
 
       <ContributorList
         id="participants"
         title="Who spoke most"
         note="ranked by words spoken, chair left out"
         ranked={stats.participants}
+        speakers={speakers}
       />
     </section>
   );
