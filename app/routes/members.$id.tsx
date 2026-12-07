@@ -1,22 +1,27 @@
 import { Link, data, redirect } from "react-router";
 
+import { ActivityGrid } from "~/components/ActivityGrid";
 import { MemberAvatar } from "~/components/MemberAvatar";
+import { SeatChip } from "~/components/SeatChip";
 import { Breadcrumb } from "~/components/ui/Breadcrumb";
 import { InfoTooltip } from "~/components/ui/InfoTooltip";
 import { Pagination } from "~/components/ui/Pagination";
 import { formatMemberName } from "~/lib/member-name";
+import { memberSeat } from "~/lib/member-seat";
 import { getFromParam } from "~/lib/navigation";
 import {
+  getHouseSittingCount,
+  getMemberActivityByMonth,
   getMemberBillCount,
   getMemberBills,
   getMemberById,
   getMemberSponsoredBills,
   getMemberStats,
   getMemberTopicCount,
+  getMemberTopTopics,
   getMemberTopics,
   resolveLegacyMemberSlug,
 } from "~/lib/queries/members.server";
-import { resolveSourceUrl, sourceHost } from "~/lib/source-urls";
 
 import type { Route } from "./+types/members.$id";
 
@@ -40,68 +45,52 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   if (!member) throw data("Member not found", { status: 404 });
   if (routeParam !== member.id) throw redirect(`/members/${member.id}${url.search}`, 308);
 
-  const tab = (url.searchParams.get("tab") ?? "sponsored") as Tab;
+  // Which list under the chart is open. Pagination applies to that list only.
+  const tab = url.searchParams.get("tab") as Tab | null;
   const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
   const from = getFromParam(url, "/members");
 
-  const [stats, sponsored, billCount, topicCount] = await Promise.all([
+  const [
+    stats,
+    sponsored,
+    billCount,
+    topicCount,
+    activity,
+    topTopics,
+    houseSittings,
+    billRows,
+    topicRows,
+  ] = await Promise.all([
     getMemberStats(member.id),
     getMemberSponsoredBills(member.id),
     getMemberBillCount(member.id),
     getMemberTopicCount(member.id),
+    getMemberActivityByMonth(member.id),
+    getMemberTopTopics(member.id, 3),
+    getHouseSittingCount(member.house),
+    getMemberBills(member.id, tab === "bills" ? page : 1, BILL_LIMIT),
+    getMemberTopics(member.id, tab === "topics" ? page : 1, TOPIC_LIMIT),
   ]);
 
-  const searchStr = url.searchParams.toString();
+  const today = new Date();
+  const now = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
 
-  if (tab === "topics") {
-    const rows = await getMemberTopics(member.id, page, TOPIC_LIMIT);
-    const hasMore = rows.length > TOPIC_LIMIT;
-    return {
-      member,
-      stats,
-      sponsored,
-      billCount,
-      topicCount,
-      bills: [],
-      topics: rows.slice(0, TOPIC_LIMIT),
-      tab,
-      page,
-      hasMore,
-      searchStr,
-      from,
-    };
-  }
-  if (tab === "bills") {
-    const rows = await getMemberBills(member.id, page, BILL_LIMIT);
-    const hasMore = rows.length > BILL_LIMIT;
-    return {
-      member,
-      stats,
-      sponsored,
-      billCount,
-      topicCount,
-      bills: rows.slice(0, BILL_LIMIT),
-      topics: [],
-      tab,
-      page,
-      hasMore,
-      searchStr,
-      from,
-    };
-  }
-  // default: sponsored tab (no pagination needed since most members have few sponsored bills)
   return {
     member,
     stats,
     sponsored,
     billCount,
     topicCount,
-    bills: [],
-    topics: [],
+    activity,
+    topTopics,
+    houseSittings,
+    now,
+    bills: billRows.slice(0, BILL_LIMIT),
+    billsHasMore: billRows.length > BILL_LIMIT,
+    topics: topicRows.slice(0, TOPIC_LIMIT),
+    topicsHasMore: topicRows.length > TOPIC_LIMIT,
     tab,
     page,
-    hasMore: false,
-    searchStr,
     from,
   };
 }
@@ -133,12 +122,16 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
     sponsored,
     billCount,
     topicCount,
+    activity,
+    topTopics,
+    houseSittings,
+    now,
     bills,
+    billsHasMore,
     topics,
+    topicsHasMore,
     tab,
     page,
-    hasMore,
-    searchStr,
   } = loaderData;
 
   const positions: string[] = m.positions ?? [];
@@ -146,7 +139,8 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
   const displayName = formatMemberName(m.name);
   const primaryPosition =
     positions.find((p) => !p.startsWith("A member of the"))?.replace(/^Elected to be /, "") ?? null;
-  const externalUrl = m.sourceUrl ? resolveSourceUrl(m.sourceUrl, m.sourceBaseUrl) : null;
+  const seat = memberSeat({ house: m.house, constituency: m.constituency, county: m.county });
+  const sittingsAttended = stats?.sittingsAttended ?? 0;
 
   return (
     <div className="page-frame py-12">
@@ -157,33 +151,30 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
       />
 
       {/* Header */}
-      <div className="flex gap-6 mb-10">
+      <div className="flex gap-6 mb-8">
         <MemberAvatar
           name={displayName}
           src={m.photoUrl}
-          className={`w-24 h-24 rounded-full object-cover shrink-0${
+          className={`w-24 h-24 rounded-full object-cover shrink-0 border-2 border-border${
             m.standingEnd === "deceased" ? " grayscale" : ""
           }`}
           fallbackClassName="font-serif text-3xl"
-          style={{ border: "2px solid var(--color-border)" }}
         />
         <div className="min-w-0">
           <h1 className="font-serif text-3xl mb-1">{displayName}</h1>
           {m.standingEnd && (
             <p className="text-sm mb-2 flex flex-wrap items-center gap-2">
               <span
-                className="px-2 py-0.5 rounded text-xs font-medium"
-                style={{
-                  backgroundColor:
-                    m.standingEnd === "deceased" ? "var(--color-text)" : "var(--color-surface)",
-                  color: m.standingEnd === "deceased" ? "var(--color-bg)" : "var(--color-muted)",
-                  border: m.standingEnd === "deceased" ? "none" : "1px solid var(--color-border)",
-                }}
+                className={`px-2 py-0.5 rounded text-xs font-medium ${
+                  m.standingEnd === "deceased"
+                    ? "bg-text text-bg"
+                    : "bg-surface text-muted border border-border"
+                }`}
               >
                 {standingLabel(m.standingEnd)}
               </span>
               {m.standingEndedOn && (
-                <span style={{ color: "var(--color-muted)" }}>
+                <span className="text-muted">
                   {new Date(m.standingEndedOn).toLocaleDateString("en-KE", {
                     day: "numeric",
                     month: "long",
@@ -194,8 +185,7 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
               {m.standingSourceUrl && (
                 <a
                   href={m.standingSourceUrl}
-                  className="underline"
-                  style={{ color: "var(--color-muted)" }}
+                  className="underline text-muted"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -204,281 +194,237 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
               )}
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-2 text-sm mb-2">
-            {m.party && (
-              <span
-                className="px-2 py-0.5 rounded text-xs font-medium"
-                style={{
-                  backgroundColor: "var(--color-surface)",
-                  border: "1px solid var(--color-border)",
-                }}
-              >
-                {m.party}
-              </span>
+
+          {/* Seat, place and House on one line; party on its own quiet line */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+            {seat ? (
+              <SeatChip kind={seat.kind} label={seat.label} />
+            ) : (
+              m.constituency && <span>{m.constituency}</span>
             )}
-            <span style={{ color: "var(--color-muted)" }}>{m.house}</span>
-            {m.constituency && (
-              <>
-                <span style={{ color: "var(--color-border)" }}>·</span>
-                <span style={{ color: "var(--color-muted)" }}>{m.constituency}</span>
-              </>
-            )}
-            {m.county && !(m.constituency ?? "").toLowerCase().includes(m.county.toLowerCase()) && (
-              <>
-                <span style={{ color: "var(--color-border)" }}>·</span>
-                <span style={{ color: "var(--color-muted)" }}>{m.county} County</span>
-              </>
-            )}
+            <span>{[seat?.place, m.house].filter(Boolean).join(" · ")}</span>
           </div>
-          {primaryPosition && (
-            <p className="text-sm mb-3" style={{ color: "var(--color-muted)" }}>
-              {primaryPosition}
-            </p>
-          )}
-          {externalUrl && (
-            <a
-              href={externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-block text-xs hover:underline mb-3"
-              style={{ color: "var(--color-muted)" }}
-            >
-              View profile on {sourceHost(externalUrl)} ↗
-            </a>
-          )}
-          <div className="flex flex-wrap items-center gap-5 text-sm">
-            <Stat label="Sittings" value={stats?.sittingsAttended ?? 0} />
+          {m.party && <p className="text-sm text-muted mt-1">{m.party}</p>}
+          {primaryPosition && <p className="text-sm text-muted mt-1">{primaryPosition}</p>}
+
+          <div className="flex flex-wrap items-end gap-x-8 gap-y-3 mt-4">
+            <Stat label="Sittings" value={sittingsAttended} />
             <Stat label="Speeches" value={stats?.totalSpeeches ?? 0} />
             <Stat label="Bills debated" value={billCount} />
             <Stat label="Topics raised" value={topicCount} />
-            <InfoTooltip
-              text="These figures are derived from the official Hansard. They reflect recorded activity and may not capture every contribution. Occasional name variations in transcripts can affect matching."
-              width="w-64"
-            />
+            <div className="pb-1">
+              <InfoTooltip
+                text="These figures are derived from the official Hansard. They reflect recorded activity and may not capture every contribution. Occasional name variations in transcripts can affect matching."
+                width="w-64"
+              />
+            </div>
           </div>
+
+          {committees.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 mt-4">
+              <span className="text-xs font-medium uppercase tracking-widest text-muted mr-1">
+                Committees
+              </span>
+              {committees.slice(0, 6).map((c, i) => {
+                const clean = committeeName(c);
+                return (
+                  <Link
+                    key={i}
+                    to={`/members?committee=${encodeURIComponent(clean.toLowerCase())}&house=${encodeURIComponent(m.house)}`}
+                    className="text-xs px-2 py-1 rounded border border-border text-muted transition-colors hover:border-accent"
+                  >
+                    {clean}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Committees */}
-      {committees.length > 0 && (
-        <div className="mb-8 p-4 rounded-lg" style={{ backgroundColor: "var(--color-surface)" }}>
-          <div
-            className="text-xs font-medium uppercase tracking-widest mb-2"
-            style={{ color: "var(--color-muted)" }}
-          >
-            Committees
-          </div>
+      {/* Shows up */}
+      {houseSittings > 0 && (
+        <div className="mb-6 rounded-lg border border-border p-4">
+          <p className="text-base font-medium">
+            Spoke in {sittingsAttended.toLocaleString()} of {houseSittings.toLocaleString()}{" "}
+            sittings
+          </p>
+          <p className="text-sm text-muted">Shows up</p>
+        </div>
+      )}
+
+      {/* Most interested in */}
+      {topTopics.length > 0 && (
+        <div className="mb-8">
+          <h2 className="text-xs font-medium uppercase tracking-widest text-muted">
+            Most interested in
+          </h2>
+          <p className="text-sm text-muted mt-1 mb-2">The topics they spoke on most</p>
           <div className="flex flex-wrap gap-2">
-            {committees.slice(0, 6).map((c, i) => {
-              const clean = c
-                .replace(/^(The Chair|A member) of the /i, "")
-                .replace(/ committee\.?$/i, "");
-              const slug = clean.toLowerCase().trim();
-              return (
-                <Link
-                  key={i}
-                  to={`/members?committee=${encodeURIComponent(slug)}&house=${encodeURIComponent(m.house)}`}
-                  className="text-xs px-2 py-1 rounded border border-border text-muted transition-colors hover:border-accent"
-                >
-                  {clean}
-                </Link>
-              );
-            })}
+            {topTopics.map((t) => (
+              <Link
+                key={t.id}
+                to={`/topics/${t.id}`}
+                className="text-xs px-2 py-1 rounded border border-border text-muted transition-colors hover:border-accent"
+              >
+                {t.title}
+              </Link>
+            ))}
           </div>
         </div>
       )}
 
-      {/* Tabs: URL-driven so pagination is preserved on tab switch. On narrow
-          screens they scroll sideways; the inner row carries the hairline so
-          the active tab's underline is not clipped by the scroll box. */}
-      <div className="mb-6 overflow-x-auto">
-        <div className="flex w-max min-w-full gap-1 border-b border-border">
-          {(
-            [
-              ["sponsored", `Sponsored (${sponsored.length})`],
-              ["bills", `Bill Debates (${billCount.toLocaleString()})`],
-              ["topics", `Topics (${topicCount.toLocaleString()})`],
-            ] as [string, string][]
-          ).map(([t, label]) => (
-            <Link
-              key={t}
-              to={`?tab=${t}`}
-              className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
-                tab === t ? "border-accent text-accent" : "border-transparent text-muted"
-              }`}
+      {/* Activity over time */}
+      <section className="border-t border-border pt-8">
+        <h2 className="font-serif text-xl mb-1">Activity in Parliament</h2>
+        <p className="text-sm text-muted mb-4">
+          Month by month since the current Parliament began in September 2022. Hover a box to see
+          what they did.
+        </p>
+        <ActivityGrid months={activity} now={now} />
+
+        <div className="mt-6 space-y-3">
+          {topicCount > 0 && (
+            <ListToggle label={`See all ${plural(topicCount, "topic", "topics")}`} open={tab === "topics"}>
+              <div className="divide-y divide-border">
+                {topics.map((t: any) => (
+                  <Row
+                    key={t.id}
+                    to={`/topics/${t.id}`}
+                    title={t.title}
+                    meta={[t.sectionType, fmt(t.date), t.house]}
+                    count={t.speechCount}
+                  />
+                ))}
+              </div>
+              <Pagination
+                page={tab === "topics" ? page : 1}
+                hasMore={topicsHasMore}
+                searchStr="tab=topics"
+              />
+            </ListToggle>
+          )}
+
+          {billCount > 0 && (
+            <ListToggle label={`See ${plural(billCount, "bill", "bills")} debated`} open={tab === "bills"}>
+              <div className="divide-y divide-border">
+                {bills.map((b: any) => (
+                  <Row
+                    key={b.id}
+                    to={`/bills/${b.id}`}
+                    title={b.name}
+                    meta={[
+                      b.billNumber,
+                      b.stages?.filter(Boolean).join(", "),
+                      `${fmt(b.firstSeen)}${b.firstSeen !== b.lastSeen ? ` – ${fmt(b.lastSeen)}` : ""}`,
+                    ]}
+                    count={b.speeches}
+                  />
+                ))}
+              </div>
+              <Pagination
+                page={tab === "bills" ? page : 1}
+                hasMore={billsHasMore}
+                searchStr="tab=bills"
+              />
+            </ListToggle>
+          )}
+
+          {sponsored.length > 0 && (
+            <ListToggle
+              label={`See ${plural(sponsored.length, "bill", "bills")} sponsored`}
+              open={tab === "sponsored"}
             >
-              {label}
-            </Link>
-          ))}
+              <div className="divide-y divide-border">
+                {sponsored.map((b: any) => (
+                  <Row
+                    key={b.id}
+                    to={`/bills/${b.id}`}
+                    title={b.name}
+                    meta={[b.billNumber, b.year, b.stages?.filter(Boolean).join(", ")]}
+                    count={b.sittings ?? 0}
+                    unit="sittings"
+                  />
+                ))}
+              </div>
+            </ListToggle>
+          )}
         </div>
-      </div>
-
-      {/* Sponsored bills */}
-      {tab === "sponsored" && (
-        <>
-          <div className="flex items-center gap-1.5 mb-3">
-            <p className="text-xs" style={{ color: "var(--color-muted)" }}>
-              Bills identified from transcript text where this member moved a reading.
-            </p>
-            <InfoTooltip
-              text="Sponsorship is inferred from contribution text using name matching. Some bills may be missing if the member's name could not be resolved, and a small number of entries may be procedural motions rather than substantive legislation."
-              width="w-64"
-            />
-          </div>
-          <div className="divide-y divide-border">
-            {sponsored.length === 0 ? (
-              <Empty text="No sponsored bills found." />
-            ) : (
-              sponsored.map((b: any) => (
-                <div key={b.id} className="py-4 flex items-start gap-4">
-                  <div className="flex-1 min-w-0">
-                    <Link
-                      to={`/bills/${b.id}`}
-                      className="text-sm font-medium hover:underline"
-                      style={{ color: "var(--color-accent)" }}
-                    >
-                      {b.name}
-                    </Link>
-                    <div
-                      className="text-xs mt-1 flex flex-wrap gap-x-2 gap-y-0.5"
-                      style={{ color: "var(--color-muted)" }}
-                    >
-                      {b.billNumber && <span>{b.billNumber}</span>}
-                      {b.year && (
-                        <>
-                          <span>·</span>
-                          <span>{b.year}</span>
-                        </>
-                      )}
-                      {b.stages?.filter(Boolean).length > 0 && (
-                        <>
-                          <span>·</span>
-                          <span>{b.stages.filter(Boolean).join(", ")}</span>
-                        </>
-                      )}
-                      {b.firstSeen && (
-                        <>
-                          <span>·</span>
-                          <span>
-                            {fmt(b.firstSeen)}
-                            {b.lastSeen && b.firstSeen !== b.lastSeen && ` – ${fmt(b.lastSeen)}`}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <div className="text-sm font-semibold">{b.sittings ?? 0}</div>
-                    <div className="text-xs" style={{ color: "var(--color-muted)" }}>
-                      sittings
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </>
-      )}
-
-      {/* Bills debated */}
-      {tab === "bills" && (
-        <>
-          <div className="divide-y divide-border">
-            {bills.length === 0 ? (
-              <Empty text="No bills found." />
-            ) : (
-              bills.map((b: any) => (
-                <div key={b.id} className="py-4 flex items-start gap-4">
-                  <div className="flex-1 min-w-0">
-                    <Link
-                      to={`/bills/${b.id}`}
-                      className="text-sm font-medium hover:underline"
-                      style={{ color: "var(--color-accent)" }}
-                    >
-                      {b.name}
-                    </Link>
-                    <div
-                      className="text-xs mt-1 flex flex-wrap gap-x-2 gap-y-0.5"
-                      style={{ color: "var(--color-muted)" }}
-                    >
-                      {b.billNumber && <span>{b.billNumber}</span>}
-                      {b.stages?.filter(Boolean).length > 0 && (
-                        <>
-                          <span>·</span>
-                          <span>{b.stages.filter(Boolean).join(", ")}</span>
-                        </>
-                      )}
-                      <span>·</span>
-                      <span>
-                        {fmt(b.firstSeen)}
-                        {b.firstSeen !== b.lastSeen && ` – ${fmt(b.lastSeen)}`}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <div className="text-sm font-semibold">{b.speeches}</div>
-                    <div className="text-xs" style={{ color: "var(--color-muted)" }}>
-                      speeches
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-          <Pagination page={page} hasMore={hasMore} searchStr={searchStr} />
-        </>
-      )}
-
-      {/* Topics */}
-      {tab === "topics" && (
-        <>
-          <div className="divide-y divide-border">
-            {topics.length === 0 ? (
-              <Empty text="No topics found." />
-            ) : (
-              topics.map((t: any) => (
-                <div key={t.id} className="py-4 flex items-start gap-4">
-                  <div className="flex-1 min-w-0">
-                    <Link
-                      to={`/topics/${t.id}`}
-                      className="text-sm font-medium hover:underline"
-                      style={{ color: "var(--color-accent)" }}
-                    >
-                      {t.title}
-                    </Link>
-                    <div
-                      className="text-xs mt-1 flex gap-2"
-                      style={{ color: "var(--color-muted)" }}
-                    >
-                      <span>{t.sectionType}</span>
-                      <span>·</span>
-                      <span>{fmt(t.date)}</span>
-                      <span>·</span>
-                      <span>{t.house}</span>
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <div className="text-sm font-semibold">{t.speechCount}</div>
-                    <div className="text-xs" style={{ color: "var(--color-muted)" }}>
-                      speeches
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-          <Pagination page={page} hasMore={hasMore} searchStr={searchStr} />
-        </>
-      )}
+      </section>
     </div>
   );
 }
 
+/** A closed list under the chart. Opens on click; open on load when the URL asks for it. */
+function ListToggle({
+  label,
+  open,
+  children,
+}: {
+  label: string;
+  open: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <details open={open} className="group">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-accent hover:underline [&::-webkit-details-marker]:hidden">
+        <span className="text-xs transition-transform group-open:rotate-90">▶</span>
+        {label}
+      </summary>
+      <div className="mt-2">{children}</div>
+    </details>
+  );
+}
+
+function Row({
+  to,
+  title,
+  meta,
+  count,
+  unit = "speeches",
+}: {
+  to: string;
+  title: string;
+  meta: (string | number | null | undefined)[];
+  count: number;
+  unit?: string;
+}) {
+  const parts = meta.filter((x) => x !== null && x !== undefined && x !== "");
+  return (
+    <div className="py-4 flex items-start gap-4">
+      <div className="flex-1 min-w-0">
+        <Link to={to} className="text-sm font-medium text-accent hover:underline">
+          {title}
+        </Link>
+        {parts.length > 0 && (
+          <div className="text-xs mt-1 text-muted">{parts.join(" · ")}</div>
+        )}
+      </div>
+      <div className="shrink-0 text-right">
+        <div className="text-sm font-semibold">{count}</div>
+        <div className="text-xs text-muted">{unit}</div>
+      </div>
+    </div>
+  );
+}
+
+function plural(n: number, one: string, many: string) {
+  return `${n.toLocaleString()} ${n === 1 ? one : many}`;
+}
+
+/** "A member of the Education Committee." or "Member of the Education" → "Education" */
+function committeeName(raw: string) {
+  return raw
+    .replace(/^(The Chair(person)?|Vice[- ]Chair(person)?|A member|Member) of the /i, "")
+    .replace(/ committee\.?$/i, "")
+    .trim();
+}
+
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="text-sm">
-      <span className="font-semibold">{Number(value).toLocaleString()}</span>{" "}
-      <span style={{ color: "var(--color-muted)" }}>{label}</span>
+    <div>
+      <div className="font-serif text-2xl leading-tight">{Number(value).toLocaleString()}</div>
+      <div className="text-sm text-muted">{label}</div>
     </div>
   );
 }
