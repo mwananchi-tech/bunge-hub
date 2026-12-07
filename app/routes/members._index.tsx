@@ -329,16 +329,7 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
               <Link
                 key={m.id}
                 to={`/members/${m.id}${fromParam("/members", searchStr)}`}
-                className="flex items-center gap-3 p-4 rounded-lg border transition-all"
-                style={{ borderColor: "var(--color-border)", backgroundColor: "var(--color-bg)" }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = "var(--color-surface)";
-                  e.currentTarget.style.borderColor = "var(--color-accent)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = "var(--color-bg)";
-                  e.currentTarget.style.borderColor = "var(--color-border)";
-                }}
+                className="flex items-center gap-3 p-4 rounded-lg border border-border bg-bg transition-all hover:border-accent hover:bg-surface"
               >
                 {ranked && (
                   <span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted">
