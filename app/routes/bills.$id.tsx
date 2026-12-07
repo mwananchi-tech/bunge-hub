@@ -17,6 +17,7 @@ import { BillStageBadge, formatStageDate } from "~/components/BillStageBadge";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
 import { NewsCoverage } from "~/components/NewsCoverage";
+import { Breadcrumb } from "~/components/ui/Breadcrumb";
 import { MarkdownContent } from "~/components/ui/MarkdownContent";
 import { getFromParam } from "~/lib/navigation";
 import {
@@ -205,12 +206,11 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
     <div className="page-frame py-12">
       {/* Bill header */}
       <div className="mb-8">
-        <div className="text-sm mb-1" style={{ color: "var(--color-muted)" }}>
-          <Link to={from} className="hover:underline">
-            Bills
-          </Link>{" "}
-          /
-        </div>
+        <Breadcrumb
+          className="mb-1"
+          trail={[{ label: "Bills", to: from }]}
+          current="Bill overview"
+        />
         <h1 className="font-serif text-3xl mb-2">{bill.name}</h1>
         <div className="flex flex-wrap gap-4 text-sm text-muted">
           {bill.billNumber && <span>{bill.billNumber}</span>}
