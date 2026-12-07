@@ -126,11 +126,11 @@ for (const c of constituencies) {
   CONSTITUENCIES_BY_COUNTY.set(key, list);
 }
 
-/** A viewBox that frames one county with some room around it, keeping the
- *  map's own aspect ratio so the SVG box doesn't change size. */
-export function zoomViewBox(box: CountyShape["box"]): string {
+/** A viewBox that frames one county with some room around it. `ratio` is the
+ *  shape of the box the map is drawn in (width / height), so the county fills
+ *  it; it defaults to the map's own shape. */
+export function zoomViewBox(box: CountyShape["box"], ratio = MAP_WIDTH / MAP_HEIGHT): string {
   const [x0, y0, x1, y1] = box;
-  const ratio = MAP_WIDTH / MAP_HEIGHT;
   // Room around the county grows with its size, so tiny Nairobi still
   // fills most of the box and big Marsabit keeps its neighbours in view.
   let w = (x1 - x0) * 1.3 + 4;
