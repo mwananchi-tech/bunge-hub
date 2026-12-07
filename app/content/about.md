@@ -24,8 +24,6 @@ It covers the **13th Parliament** (September 2022 to today), in both the Nationa
 - **When a member stops serving**, the profile links to the official notice.
 - **News stories** come from the public RSS feeds of Kenyan outlets: Nation, The Standard, Citizen Digital, Capital FM, KBC, People Daily, Kenyans.co.ke and Tuko. We keep the headline, outlet, date and link, and send you to the publisher to read the story.
 
-Thank you to the **Parliament of Kenya** and the [Mzalendo Trust](https://mzalendo.com) for making this record public.
-
 ## How does it work?
 
 A program called [msingi](https://github.com/mwananchi-tech/msingi), also built by Mwananchi Tech, checks Parliament's and Mzalendo's lists of sittings regularly. For each new sitting it reads the transcript, notes who spoke and about what, and files it under the right member, bill and topic.
