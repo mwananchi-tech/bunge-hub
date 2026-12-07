@@ -1,5 +1,6 @@
 import { TTL, cached } from "~/lib/cache.server";
 import { db } from "~/lib/db.server";
+import { CHAIR_TURN } from "~/lib/sitting-stats";
 
 export type MemberSort = "name" | "most-active" | "least-active" | "most-sponsored";
 export type MemberType = "elected" | "nominated" | "woman-rep";
@@ -124,6 +125,7 @@ export async function listMembers({
               ? db`ORDER BY bills_sponsored DESC NULLS LAST, m.name`
               : db`ORDER BY m.name`;
 
+      // Chair turns are left out of speeches (see CHAIR_TURN), as in Member activity.
       // bills_sponsored uses a correlated subquery rather than a LEFT JOIN to avoid
       // multiplying sitting_speakers rows. Joining bills directly inflates speech counts
       // because each bill adds rows to the aggregate.
@@ -133,7 +135,7 @@ export async function listMembers({
            coalesce(sum(ss.speech_count), 0)::int                     AS total_speeches,
            (SELECT count(*) FROM bills b WHERE b.sponsor_id = m.id)::int AS bills_sponsored
     FROM members m
-    LEFT JOIN speakers sp ON sp.member_id = m.id
+    LEFT JOIN speakers sp ON sp.member_id = m.id AND sp.name !~* ${CHAIR_TURN.source}
     LEFT JOIN sitting_speakers ss ON ss.speaker_id = sp.id AND ss.active
     WHERE m.parliament = '13th-parliament'
     ${houseFilter}
@@ -373,7 +375,9 @@ export type MemberActivity = {
 
 /** The "Member activity" section on Members: serving members only, Speakers
  *  left out. One query for everyone, ranked here, since there are only about
- *  400 rows. Speeches use the same count as the old "Most active" sort. */
+ *  400 rows. Turns spent chairing a sitting ("The Temporary Speaker (Hon. ...)")
+ *  are left out of speeches, the same rule the sitting page uses, so an MP who
+ *  often chairs isn't ranked "most active" for calling the next speaker. */
 export async function getMemberActivity(limit = 10): Promise<MemberActivity> {
   return cached("members.getMemberActivity", { limit }, TTL.list, async () => {
     const [rows, [counts]] = await Promise.all([
@@ -382,7 +386,7 @@ export async function getMemberActivity(limit = 10): Promise<MemberActivity> {
              coalesce(sum(ss.speech_count), 0)::int AS speeches,
              (SELECT count(*) FROM bills b WHERE b.sponsor_id = m.id)::int AS bills
       FROM members m
-      LEFT JOIN speakers sp ON sp.member_id = m.id
+      LEFT JOIN speakers sp ON sp.member_id = m.id AND sp.name !~* ${CHAIR_TURN.source}
       LEFT JOIN sitting_speakers ss ON ss.speaker_id = sp.id AND ss.active
       WHERE m.parliament = '13th-parliament'
         AND m.standing_end IS NULL
