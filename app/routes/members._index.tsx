@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Form, Link, useFetcher, useNavigate } from "react-router";
 
 import { MapInvite } from "~/components/MapInvite";
-import { MemberActivity } from "~/components/MemberActivity";
+import { MemberActivity, RankMenu } from "~/components/MemberActivity";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { ParliamentInfo } from "~/components/ParliamentInfo";
 import { SeatChip } from "~/components/SeatChip";
@@ -35,11 +35,13 @@ const COUNTIES = 47;
 
 const LIMIT = 36;
 
-const SORT_OPTIONS = [
-  { value: "name", label: "A to Z" },
-  { value: "most-active", label: "Most active" },
-  { value: "least-active", label: "Least active" },
-  { value: "most-sponsored", label: "Most bills sponsored" },
+/** How the list can be ordered. This is the ranking button above the list,
+ *  not a Filters group: Filters narrow the list, the button orders it. */
+const LIST_ORDERS: { id: MemberSort; label: string; note: string }[] = [
+  { id: "name", label: "A to Z", note: "A to Z" },
+  { id: "most-active", label: "Most active", note: "most speeches first" },
+  { id: "least-active", label: "Least active", note: "fewest speeches first" },
+  { id: "most-sponsored", label: "Bills sponsored", note: "most bills sponsored first" },
 ];
 
 /** Any of these in the URL means the visitor is searching, filtering or
@@ -66,7 +68,7 @@ async function loadList(url: URL) {
   const [rows, committees, totalCount] = await Promise.all([
     listMembers({ house, sort, q, committee, memberType, page, limit: LIMIT }),
     getCommitteesByHouse(house),
-    countMembers({ house, q, committee, memberType }),
+    countMembers({ house, q, committee, memberType, sort }),
   ]);
 
   const hasMore = rows.length > LIMIT;
@@ -114,7 +116,11 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
     searchStr,
   } = loaderData;
   const [sheetOpen, setSheetOpen] = useState(false);
+  const order = LIST_ORDERS.find((o) => o.id === sort) ?? LIST_ORDERS[0];
+  const ranked = order.id !== "name";
   const navigate = useNavigate();
+  // sort rides along with the filters so it survives filtering and search,
+  // but it has no group in the sheet: the ranking button above the list sets it.
   const applied: FilterValues = {
     sort,
     house: house ?? "",
@@ -137,7 +143,6 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
   const draftCount = previewList?.totalCount;
 
   const groups: FilterSheetGroup[] = [
-    { key: "sort", label: "Sort by", defaultValue: "name", options: SORT_OPTIONS },
     {
       key: "house",
       label: "House",
@@ -279,7 +284,19 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
           </div>
         </>
       ) : (
-        <div className="mb-8" />
+        <div className="mt-8 mb-3 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-xs font-medium uppercase tracking-widest text-muted">
+              {house === "National Assembly" ? "MPs" : house === "Senate" ? "Senators" : "Members"}
+            </h2>
+            <p className="mt-1 text-xs text-muted">{order.note}</p>
+          </div>
+          <RankMenu
+            options={LIST_ORDERS}
+            value={order.id}
+            onChange={(next) => navigate(`?${toParams({ ...applied, sort: next }, q)}`)}
+          />
+        </div>
       )}
 
       <FilterSheet
@@ -303,8 +320,10 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
         <p style={{ color: "var(--color-muted)" }}>No members found.</p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {members.map((m: any) => {
+          {members.map((m: any, i: number) => {
             const displayName = formatMemberName(m.name);
+            // Place in the whole ranked list, so page 2 carries on from 36
+            const rank = (page - 1) * LIMIT + i + 1;
             const seat = memberSeat(m);
             return (
               <Link
@@ -321,6 +340,11 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
                   e.currentTarget.style.borderColor = "var(--color-border)";
                 }}
               >
+                {ranked && (
+                  <span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted">
+                    {rank}
+                  </span>
+                )}
                 <MemberAvatar
                   name={displayName}
                   src={m.photoUrl}
@@ -353,7 +377,8 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
                         className="shrink-0 tabular-nums"
                         style={{ color: "var(--color-muted)" }}
                       >
-                        {Number(m.totalSpeeches).toLocaleString()} sp.
+                        {Number(m.totalSpeeches).toLocaleString()} speech
+                        {Number(m.totalSpeeches) === 1 ? "" : "es"}
                       </span>
                     )}
                     {sort === "most-sponsored" && (
@@ -361,7 +386,7 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
                         className="shrink-0 tabular-nums"
                         style={{ color: "var(--color-muted)" }}
                       >
-                        {Number(m.billsSponsored)} bills
+                        {Number(m.billsSponsored)} bill{Number(m.billsSponsored) === 1 ? "" : "s"}
                       </span>
                     )}
                   </div>
