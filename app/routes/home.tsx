@@ -8,6 +8,7 @@ import { PreviewChips, type PreviewItem } from "~/components/PreviewChips";
 import { ButtonLink, buttonClasses } from "~/components/ui/Button";
 import { InfoTooltip } from "~/components/ui/InfoTooltip";
 import { StatTile } from "~/components/ui/StatTile";
+import { houseDotClass } from "~/lib/house";
 import { formatMemberName } from "~/lib/member-name";
 import {
   getHomeStats,
@@ -277,9 +278,7 @@ function LatestSittingCard({ s }: { s: LatestSitting }) {
           <h3 className="font-serif text-[22px] font-semibold leading-tight">
             <span
               aria-hidden="true"
-              className={`mr-2 inline-block h-2 w-2 -translate-y-0.5 rounded-full align-middle ${
-                s.house === "Senate" ? "bg-secondary" : "bg-accent"
-              }`}
+              className={`mr-2 inline-block h-2 w-2 -translate-y-0.5 rounded-full align-middle ${houseDotClass(s.house)}`}
             />
             {s.house}
             {s.sessionType && <span className="font-medium text-muted"> · {s.sessionType}</span>}
