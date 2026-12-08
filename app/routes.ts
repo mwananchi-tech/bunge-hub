@@ -6,6 +6,8 @@ export default [
   route("members", "routes/members._index.tsx"),
   route("members/map", "routes/members.map.tsx"),
   route("members/:id", "routes/members.$id.tsx"),
+  route("committees", "routes/committees._index.tsx"),
+  route("committees/:id", "routes/committees.$id.tsx"),
   route("bills", "routes/bills._index.tsx"),
   route("bills/:id", "routes/bills.$id.tsx"),
   route("topics", "routes/topics._index.tsx"),
