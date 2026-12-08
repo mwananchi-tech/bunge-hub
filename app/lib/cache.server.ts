@@ -1,7 +1,7 @@
 import { redis } from "~/lib/redis.server";
 
 /** Bump to drop every cached entry, e.g. after a query's result shape changes. */
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 
 /** TTLs in seconds. msingi writes new data in scheduled batches, never in
  *  response to a visitor: news every 3 hours (shown only once the daily
@@ -13,8 +13,7 @@ export const TTL = {
   list: 60 * 60,
   /** One sitting, member, bill or topic, and what hangs off it. */
   detail: 6 * 60 * 60,
-  /** Data that changes twice a week at most: committees, the member map,
-   *  member profiles, a sitting's video timestamps. */
+  /** Data that changes twice a week at most, such as committees. */
   stable: 24 * 60 * 60,
 } as const;
 
@@ -48,8 +47,12 @@ function stableStringify(value: unknown): string {
 }
 
 /**
- * Read-through cache for a query. `name` identifies the query and `args`
- * its inputs; together they form the key. On a miss, or if Redis is not
+ * Read-through cache for a query. Only queries that cost the database real
+ * time go through it; a quick indexed lookup goes straight to Postgres,
+ * where a Redis round trip would cost bandwidth and save nothing.
+ *
+ * `name` identifies the query and `args` its inputs; together they form the
+ * key. On a miss, or if Redis is not
  * configured or fails, `load` runs against Postgres as before. `shouldStore`
  * can keep a loaded value out of Redis, e.g. a large row few visitors read.
  */
