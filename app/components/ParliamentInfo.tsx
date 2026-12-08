@@ -6,10 +6,11 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
  * (CommandPalette): a dimmed, blurred backdrop with a rounded card near the top.
  *
  * The text is fixed copy based on the Constitution of Kenya 2010. It reads nothing
- * from the database, so it never needs new data.
+ * from the database, so it never needs new data. The sittings explainer's typical
+ * lengths and counts were measured once from the transcripts (December 2026).
  */
 
-export type InfoTopic = "members" | "bills" | "topics";
+export type InfoTopic = "members" | "bills" | "topics" | "sittings";
 
 // Seat colours match the planned role chips: MP red, Woman Rep green, Senator gold, nominated grey.
 const GREEN = "var(--color-green)";
@@ -106,11 +107,13 @@ const STEPS: [string, string][] = [
   ],
 ];
 
-function Steps() {
+/** A numbered timeline; the last step gets a tick. `time` is an optional
+ *  note beside a step's title, like how long it usually takes. */
+function Steps({ steps }: { steps: [string, string, string?][] }) {
   return (
     <ol className="mt-3">
-      {STEPS.map(([title, text], i) => {
-        const last = i === STEPS.length - 1;
+      {steps.map(([title, text, time], i) => {
+        const last = i === steps.length - 1;
         return (
           <li key={title} className="relative pb-3.5 pl-9">
             <span
@@ -129,7 +132,10 @@ function Steps() {
                 className="absolute top-[26px] bottom-0.5 left-[11.5px] w-px bg-border"
               />
             )}
-            <b className="block font-semibold">{title}</b>
+            <span className="flex items-baseline justify-between gap-3">
+              <b className="font-semibold">{title}</b>
+              {time && <small className="shrink-0 text-xs text-muted tabular-nums">{time}</small>}
+            </span>
             <span className="text-sm text-muted">{text}</span>
           </li>
         );
@@ -137,6 +143,63 @@ function Steps() {
     </ol>
   );
 }
+
+/* The order of business both Houses follow. The order and the typical lengths
+   come from the transcripts: section order across 1,000+ sittings since
+   September 2022, and median lengths from the sittings whose video is matched
+   to the transcript. */
+const SITTING_STEPS: [string, string, string?][] = [
+  [
+    "Prayers and quorum",
+    "The sitting opens with a prayer. If too few members are in the room, the Speaker has the Quorum Bell rung, for up to 10 minutes, to call them in.",
+    "a few minutes",
+  ],
+  ["Papers laid", "Reports and documents are put before the House for members to read.", "~3 min"],
+  [
+    "From the Chair",
+    "The Speaker's announcements: visitors in the gallery, messages from the other House, rulings.",
+    "~10–15 min",
+  ],
+  ["Notices of Motion", "Members give warning of motions they will bring later.", "~3 min"],
+  [
+    "Questions and Statements",
+    "Members raise issues, often from their area, and ask the government for answers. Cabinet Secretaries come to answer questions.",
+    "~20 min to an hour",
+  ],
+  [
+    "Bills and motions",
+    "The main business, set out on the day's Order Paper: debates on bills and motions, and votes.",
+    "most of the sitting",
+  ],
+  ["Adjournment", "The Speaker ends the sitting and names when the House meets next."],
+];
+
+/* Sittings outside the usual order. Based on the Constitution; each kind also
+   appears in the transcripts (joint sittings for the President's address,
+   "Approval of nominee" motions, "Business to be considered during the
+   special sittings"). */
+const SPECIAL_SITTINGS: [string, string][] = [
+  [
+    "Special sittings",
+    "When a House is on a break (recess), it can be called back for urgent business. The sitting is announced in the Kenya Gazette.",
+  ],
+  [
+    "The President's address",
+    "Both Houses meet together in a joint sitting to hear the President: at the opening of a new Parliament, once a year on the state of the nation, and at other times the President chooses. Members then debate a motion thanking the President for the address.",
+  ],
+  [
+    "Impeachment",
+    "The National Assembly can impeach the President or Deputy President, and a county assembly can impeach its Governor. The Senate then holds the trial: it hears the charges and evidence, and votes. Removing a President takes two thirds of all Senators.",
+  ],
+  [
+    "Approving nominees",
+    "Cabinet Secretaries and other top officials need Parliament's approval. A committee interviews (vets) each nominee, then the House debates the committee's report and votes.",
+  ],
+  [
+    "Summoning a Cabinet Secretary",
+    "A House or its committees can summon anyone, including a Cabinet Secretary, to answer questions or give evidence. Cabinet Secretaries also come to the House to answer members' questions.",
+  ],
+];
 
 const TOPIC_TYPES: [string, string][] = [
   [
@@ -214,7 +277,7 @@ const CONTENT: Record<InfoTopic, { eyebrow: string; title: string; body: ReactNo
           anyone can ask their MP to. Bills about money, like taxes, can only start in the National
           Assembly.
         </p>
-        <Steps />
+        <Steps steps={STEPS} />
         <Heading>Votes needed</Heading>
         <p>
           Most votes pass with <b>more than half</b> of the members who vote. Changing the
@@ -275,8 +338,71 @@ const CONTENT: Record<InfoTopic, { eyebrow: string; title: string; body: ReactNo
       </>
     ),
   },
+  sittings: {
+    eyebrow: "About sittings",
+    title: "A sitting, start to finish",
+    body: (
+      <>
+        <p className="my-3">
+          A sitting is one meeting of a House. Both Houses usually sit on{" "}
+          <b>Tuesday, Wednesday and Thursday afternoons</b>, and on Wednesday mornings too. Every
+          sitting follows the same order, and the Hansard records every word.
+        </p>
+        <Steps steps={SITTING_STEPS} />
+        <p className="text-muted">
+          Not every sitting has every part, but the order stays the same. Times are typical, from
+          sittings with a video.
+        </p>
+        <p className="mt-3">
+          The Quorum Bell is a familiar sound: it comes up in about two of every three National
+          Assembly sittings.
+        </p>
+        <Heading>Special sittings</Heading>
+        <p className="mb-2 text-muted">Some sittings are set aside for one piece of business.</p>
+        <div className="grid gap-2.5">
+          {SPECIAL_SITTINGS.map(([label, text]) => (
+            <div key={label} className="rounded-lg border border-border px-3 py-2.5">
+              <b className="block font-semibold">{label}</b>
+              <span className="text-sm text-muted">{text}</span>
+            </div>
+          ))}
+        </div>
+        <Heading>In a typical sitting</Heading>
+        <div className="mt-2 grid grid-cols-2 gap-2.5">
+          <Does>
+            <b className="block font-serif text-2xl">46</b>
+            <span className="text-muted">MPs speak in the National Assembly</span>
+          </Does>
+          <Does>
+            <b className="block font-serif text-2xl">28</b>
+            <span className="text-muted">Senators speak in the Senate</span>
+          </Does>
+        </div>
+        <Heading>On a sitting page</Heading>
+        <p>
+          The transcript follows the order above. When Parliament has a recording, each part links
+          to the moment it starts in the video.
+        </p>
+        <Words
+          items={[
+            ["Hansard", "The official word-for-word record of what is said in the House."],
+            ["Order Paper", "The day's agenda, published before each sitting."],
+            [
+              "Quorum",
+              "The smallest number of members needed in the room for a vote: 50 in the National Assembly, 15 in the Senate.",
+            ],
+            ["Adjourn", "To end a sitting until the next one."],
+          ]}
+        />
+        <Source>
+          Source: Constitution of Kenya 2010, Articles 121, 125, 126, 132, 145, 152, 153 and 181;
+          the County Governments Act, section 33; and each House’s Standing Orders. Order, times and
+          counts from the Hansard transcripts on Bunge Hub.
+        </Source>
+      </>
+    ),
+  },
 };
-
 export function ParliamentInfo({ topic }: { topic: InfoTopic }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
