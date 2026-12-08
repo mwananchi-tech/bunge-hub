@@ -212,8 +212,15 @@ export async function resolveLegacyMemberSlug(slug: string) {
   return rows.map((row) => row.id);
 }
 
-export async function getMemberBills(memberId: string, page = 1, limit = 20) {
-  const offset = (page - 1) * limit;
+/** Turns what a reader typed into an ILIKE pattern, so % and _ are matched as text. */
+function likeText(q: string) {
+  return `%${q.trim().replace(/[\\%_]/g, (c) => "\\" + c)}%`;
+}
+
+export async function getMemberBills(
+  memberId: string,
+  { limit = 20, offset = 0, q = "" }: { limit?: number; offset?: number; q?: string } = {}
+) {
   // Groups by bill rather than by mention so a member who spoke at multiple stages
   // of the same bill gets one row with cumulative speech count and all distinct stages.
   return db`
@@ -231,22 +238,36 @@ export async function getMemberBills(memberId: string, page = 1, limit = 20) {
     WHERE sp.member_id = ${memberId}
       AND bms.active
       AND bm.active
+      ${q.trim() ? db`AND b.name ILIKE ${likeText(q)}` : db``}
     GROUP BY b.id
     ORDER BY last_seen DESC, speeches DESC
     LIMIT ${limit + 1} OFFSET ${offset}
   `;
 }
 
-export async function getMemberTopics(memberId: string, page = 1, limit = 30) {
-  return cached("members.getMemberTopics", { memberId, page, limit }, TTL.detail, async () => {
-    const offset = (page - 1) * limit;
-    // GROUP BY (title, section_type, date, house) rather than topic id to collapse two
-    // classes of duplicates at read time without touching the underlying data:
-    // 1. A member may have multiple speaker rows (name variants) all linked to the same topic.
-    // 2. mzalendo occasionally publishes the same sitting under two different URLs, producing
-    //    two topic records with identical content but different UUIDs. min(t.id::text)::uuid
-    //    picks one canonical id for navigation; max() picks the best available summary.
-    return db`
+/**
+ * A member's topics, newest first, with an optional search and topic kind.
+ * GROUP BY (title, section_type, date, house) rather than topic id to collapse two
+ * classes of duplicates at read time without touching the underlying data:
+ * 1. A member may have multiple speaker rows (name variants) all linked to the same topic.
+ * 2. mzalendo occasionally publishes the same sitting under two different URLs, producing
+ *    two topic records with identical content but different UUIDs. min(t.id::text)::uuid
+ *    picks one canonical id for navigation; max() picks the best available summary.
+ */
+export async function getMemberTopics(
+  memberId: string,
+  {
+    limit = 30,
+    offset = 0,
+    q = "",
+    typePattern = null,
+  }: { limit?: number; offset?: number; q?: string; typePattern?: string | null } = {}
+) {
+  return cached(
+    "members.getMemberTopics",
+    { memberId, limit, offset, q, typePattern },
+    TTL.detail,
+    async () => db`
     SELECT min(t.id::text)::uuid AS id, t.title, t.section_type,
            max(ts.speech_count) AS speech_count,
            max(ts.summary)      AS summary,
@@ -258,10 +279,37 @@ export async function getMemberTopics(memberId: string, page = 1, limit = 30) {
     WHERE sp.member_id = ${memberId}
       AND ts.active
       AND t.active
+      ${q.trim() ? db`AND t.title ILIKE ${likeText(q)}` : db``}
+      ${typePattern ? db`AND t.section_type ILIKE ${typePattern}` : db``}
     GROUP BY t.title, t.section_type, s.date, s.house
     ORDER BY s.date DESC
     LIMIT ${limit + 1} OFFSET ${offset}
+  `
+  );
+}
+
+/**
+ * How many topics a member spoke on, counted the same way as getMemberTopics
+ * (duplicates collapsed), split by section name so the page can count each kind.
+ */
+export async function getMemberTopicSections(memberId: string) {
+  return cached("members.getMemberTopicSections", { memberId }, TTL.detail, async () => {
+    const rows = await db`
+    SELECT section_type, count(*)::int AS count
+    FROM (
+      SELECT t.section_type
+      FROM topic_speakers ts
+      JOIN topics t ON t.id = ts.topic_id
+      JOIN sittings s ON s.id = t.sitting_id
+      JOIN speakers sp ON sp.id = ts.speaker_id
+      WHERE sp.member_id = ${memberId}
+        AND ts.active
+        AND t.active
+      GROUP BY t.title, t.section_type, s.date, s.house
+    ) grouped
+    GROUP BY section_type
   `;
+    return rows.map((r) => ({ sectionType: r.sectionType as string, count: r.count as number }));
   });
 }
 
@@ -293,21 +341,6 @@ export async function getMemberBillCount(memberId: string) {
       AND bm.active
   `;
   return r.count as number;
-}
-
-export async function getMemberTopicCount(memberId: string) {
-  return cached("members.getMemberTopicCount", { memberId }, TTL.detail, async () => {
-    const [r] = await db`
-    SELECT count(*)::int AS count
-    FROM topic_speakers ts
-    JOIN topics t ON t.id = ts.topic_id
-    JOIN speakers sp ON sp.id = ts.speaker_id
-    WHERE sp.member_id = ${memberId}
-      AND ts.active
-      AND t.active
-  `;
-    return r.count as number;
-  });
 }
 
 export async function getMemberStats(memberId: string) {

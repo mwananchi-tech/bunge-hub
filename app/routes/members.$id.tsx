@@ -1,13 +1,15 @@
-import { useCallback } from "react";
-import { Link, data, redirect, useLocation, useNavigate } from "react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, data, redirect, useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { ActivityGrid } from "~/components/ActivityGrid";
 import { CommitteeSheet } from "~/components/CommitteeSheet";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { SeatChip } from "~/components/SeatChip";
 import { Breadcrumb } from "~/components/ui/Breadcrumb";
+import { ButtonLink } from "~/components/ui/Button";
+import { FilterChip } from "~/components/ui/FilterSheet";
 import { InfoTooltip } from "~/components/ui/InfoTooltip";
-import { Pagination } from "~/components/ui/Pagination";
+import { ListSheet } from "~/components/ui/ListSheet";
 import { committeeShortName, committeeTitle } from "~/lib/committee-name";
 import { formatMemberName } from "~/lib/member-name";
 import { type SeatKind, memberSeat } from "~/lib/member-seat";
@@ -27,18 +29,37 @@ import {
   getMemberSponsoredBills,
   getMemberStats,
   getMemberTopTopics,
-  getMemberTopicCount,
+  getMemberTopicSections,
   getMemberTopics,
   resolveLegacyMemberSlug,
 } from "~/lib/queries/members.server";
+import { TOPIC_TYPES, topicTypeByKey } from "~/lib/topic-types";
 
 import type { Route } from "./+types/members.$id";
 
-const BILL_LIMIT = 20;
-const TOPIC_LIMIT = 30;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** Rows shown on the page under each list; the rest open in a pop-up. */
+const PREVIEW = 3;
+/** Rows the pop-up shows at first, and adds with each "Show more". */
+const STEP = 20;
 
-type Tab = "sponsored" | "bills" | "topics";
+const LISTS = ["topics", "bills", "sponsored"] as const;
+type ListKey = (typeof LISTS)[number];
+const LIST_LABELS: Record<ListKey, string> = {
+  topics: "Topics",
+  bills: "Bills debated",
+  sponsored: "Bills sponsored",
+};
+
+/** Does a section name match a topic kind's ILIKE pattern? Same rule as the database. */
+function matchesPattern(value: string, pattern: string) {
+  const re = pattern
+    .toLowerCase()
+    .split("%")
+    .map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join(".*");
+  return new RegExp(`^${re}$`).test(value.toLowerCase());
+}
 
 export async function loader({ params, request }: Route.LoaderArgs) {
   const routeParam = decodeURIComponent(params.id!);
@@ -55,9 +76,15 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   if (!member) throw data("Member not found", { status: 404 });
   if (routeParam !== member.id) throw redirect(`/members/${member.id}${url.search}`, 308);
 
-  // Which list under the chart is open. Pagination applies to that list only.
-  const tab = url.searchParams.get("tab") as Tab | null;
-  const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
+  // Which list is open in the pop-up (old ?tab= links still work), with its search and kind.
+  const asked = url.searchParams.get("list") ?? url.searchParams.get("tab");
+  const list = (LISTS as readonly string[]).includes(asked ?? "") ? (asked as ListKey) : null;
+  const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
+  const type = list === "topics" ? topicTypeByKey(url.searchParams.get("type")) : null;
+  const show = Math.min(
+    500,
+    Math.max(STEP, Math.floor(Number(url.searchParams.get("show")) || STEP))
+  );
   const from = getFromParam(url, "/members");
   // ?committee=<id> opens that committee in a pop-up over the profile
   const committeeId = url.searchParams.get("committee");
@@ -66,27 +93,66 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     stats,
     sponsored,
     billCount,
-    topicCount,
+    topicSections,
     activity,
     topTopics,
     houseSittings,
-    billRows,
-    topicRows,
+    billPreview,
+    topicPreview,
+    listRows,
     memberCommittees,
     openCommittee,
   ] = await Promise.all([
     getMemberStats(member.id),
     getMemberSponsoredBills(member.id),
     getMemberBillCount(member.id),
-    getMemberTopicCount(member.id),
+    getMemberTopicSections(member.id),
     getMemberActivityByDay(member.id),
     getMemberTopTopics(member.id, 3),
     getHouseSittingCount(member.house),
-    getMemberBills(member.id, tab === "bills" ? page : 1, BILL_LIMIT),
-    getMemberTopics(member.id, tab === "topics" ? page : 1, TOPIC_LIMIT),
+    getMemberBills(member.id, { limit: PREVIEW }),
+    getMemberTopics(member.id, { limit: PREVIEW }),
+    list === "topics"
+      ? getMemberTopics(member.id, { limit: show, q, typePattern: type?.pattern ?? null })
+      : list === "bills"
+        ? getMemberBills(member.id, { limit: show, q })
+        : null,
     getMemberCommittees(member.id),
     committeeId && UUID.test(committeeId) ? loadCommittee(committeeId) : null,
   ]);
+
+  // Topics counted once each (name variants and duplicate pages collapsed), split by kind.
+  const topicCount = topicSections.reduce((n, r) => n + r.count, 0);
+  const topicTypes = TOPIC_TYPES.map((t) => ({
+    key: t.key,
+    label: t.label,
+    count: topicSections
+      .filter((r) => matchesPattern(r.sectionType ?? "", t.pattern))
+      .reduce((n, r) => n + r.count, 0),
+  })).filter((t) => t.count > 0);
+
+  // Sponsored bills are few, so the search runs here rather than in the database.
+  const sponsoredMatches =
+    list === "sponsored" && q
+      ? sponsored.filter((b) => String(b.name).toLowerCase().includes(q.toLowerCase()))
+      : sponsored;
+  const rows = list === "sponsored" ? sponsoredMatches.slice(0, show + 1) : (listRows ?? []);
+
+  // How many rows the open list has in all; unknown while searching topics or bills.
+  const listTotal =
+    list === "topics"
+      ? q
+        ? null
+        : type
+          ? (topicTypes.find((t) => t.key === type.key)?.count ?? 0)
+          : topicCount
+      : list === "bills"
+        ? q
+          ? null
+          : billCount
+        : list === "sponsored"
+          ? sponsoredMatches.length
+          : null;
 
   // Today in Nairobi, as YYYY-MM-DD, so the grid ends on the right day.
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
@@ -94,19 +160,28 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   return {
     member,
     stats,
-    sponsored,
+    sponsored: sponsored.slice(0, PREVIEW),
+    sponsoredCount: sponsored.length,
     billCount,
     topicCount,
+    topicTypes,
     activity,
     topTopics,
     houseSittings,
     today,
-    bills: billRows.slice(0, BILL_LIMIT),
-    billsHasMore: billRows.length > BILL_LIMIT,
-    topics: topicRows.slice(0, TOPIC_LIMIT),
-    topicsHasMore: topicRows.length > TOPIC_LIMIT,
-    tab,
-    page,
+    billPreview: billPreview.slice(0, PREVIEW),
+    topicPreview: topicPreview.slice(0, PREVIEW),
+    sheet: list
+      ? {
+          list,
+          q,
+          type: type?.key ?? null,
+          show,
+          rows: rows.slice(0, show),
+          hasMore: rows.length > show,
+          total: listTotal,
+        }
+      : null,
     from,
     memberCommittees,
     openCommittee,
@@ -150,18 +225,17 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
     member: m,
     stats,
     sponsored,
+    sponsoredCount,
     billCount,
     topicCount,
+    topicTypes,
     activity,
     topTopics,
     houseSittings,
     today,
-    bills,
-    billsHasMore,
-    topics,
-    topicsHasMore,
-    tab,
-    page,
+    billPreview,
+    topicPreview,
+    sheet,
     memberCommittees,
     openCommittee,
   } = loaderData;
@@ -181,6 +255,34 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
       replace: true,
     });
   }, [location.search, location.pathname, navigate]);
+
+  // Links that change the pop-up keep the rest of the address (for example ?activity=2025).
+  const [params] = useSearchParams();
+  const hrefWith = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(params);
+    next.delete("tab");
+    next.delete("page");
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null) next.delete(k);
+      else next.set(k, v);
+    }
+    const str = next.toString();
+    return str ? `?${str}` : "?";
+  };
+  const closeSheet = useCallback(() => {
+    const next = new URLSearchParams(params);
+    for (const k of ["list", "tab", "page", "q", "type", "show"]) next.delete(k);
+    const str = next.toString();
+    navigate(str ? `?${str}` : "?", { preventScrollReset: true, replace: true });
+  }, [params, navigate]);
+  // Topic and bill pages link back here, with the pop-up open where the reader left it.
+  const backHere = (() => {
+    const next = new URLSearchParams(params);
+    for (const k of ["from", "tab", "page"]) next.delete(k);
+    const str = next.toString();
+    return `/members/${m.id}${str ? `?${str}` : ""}`;
+  })();
+  const withFrom = (path: string) => `${path}?from=${encodeURIComponent(backHere)}`;
 
   const positions: string[] = m.positions ?? [];
   const committees: string[] = m.committees ?? [];
@@ -350,7 +452,7 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
             {topTopics.map((t) => (
               <Link
                 key={t.id}
-                to={`/topics/${t.id}`}
+                to={withFrom(`/topics/${t.id}`)}
                 className="text-xs px-2 py-1 rounded border border-border text-muted transition-colors hover:border-accent"
               >
                 {t.title}
@@ -378,80 +480,128 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
         </p>
         <ActivityGrid days={activity} today={today} />
 
-        <div className="mt-6 space-y-3">
-          {topicCount > 0 && (
-            <ListToggle
-              label={`See all ${plural(topicCount, "topic", "topics")}`}
-              open={tab === "topics"}
-            >
-              <div className="divide-y divide-border">
-                {topics.map((t: any) => (
-                  <Row
-                    key={t.id}
-                    to={`/topics/${t.id}`}
-                    title={t.title}
-                    meta={[t.sectionType, fmt(t.date), t.house]}
-                    count={t.speechCount}
-                  />
-                ))}
-              </div>
-              <Pagination
-                page={tab === "topics" ? page : 1}
-                hasMore={topicsHasMore}
-                searchStr="tab=topics"
-              />
-            </ListToggle>
-          )}
-
-          {billCount > 0 && (
-            <ListToggle
-              label={`See ${plural(billCount, "bill", "bills")} debated`}
-              open={tab === "bills"}
-            >
-              <div className="divide-y divide-border">
-                {bills.map((b: any) => (
-                  <Row
-                    key={b.id}
-                    to={`/bills/${b.id}`}
-                    title={b.name}
-                    meta={[
-                      b.billNumber,
-                      b.stages?.filter(Boolean).join(", "),
-                      `${fmt(b.firstSeen)}${b.firstSeen !== b.lastSeen ? ` – ${fmt(b.lastSeen)}` : ""}`,
-                    ]}
-                    count={b.speeches}
-                  />
-                ))}
-              </div>
-              <Pagination
-                page={tab === "bills" ? page : 1}
-                hasMore={billsHasMore}
-                searchStr="tab=bills"
-              />
-            </ListToggle>
-          )}
-
-          {sponsored.length > 0 && (
-            <ListToggle
-              label={`See ${plural(sponsored.length, "bill", "bills")} sponsored`}
-              open={tab === "sponsored"}
-            >
-              <div className="divide-y divide-border">
-                {sponsored.map((b: any) => (
-                  <Row
-                    key={b.id}
-                    to={`/bills/${b.id}`}
-                    title={b.name}
-                    meta={[b.billNumber, b.year, b.stages?.filter(Boolean).join(", ")]}
-                    count={b.sittings ?? 0}
-                    unit="sittings"
-                  />
-                ))}
-              </div>
-            </ListToggle>
-          )}
-        </div>
+        {/* Newest 3 of each list; "See all" opens the whole list in a pop-up */}
+        {topicCount > 0 && (
+          <ListPreview
+            label={LIST_LABELS.topics}
+            count={topicCount}
+            seeAll={`See all ${plural(topicCount, "topic", "topics")}`}
+            seeAllHref={hrefWith({ list: "topics", q: null, type: null, show: null })}
+          >
+            {topicPreview.map((t) => (
+              <TopicRow key={t.id} t={t as TopicItem} to={withFrom(`/topics/${t.id}`)} />
+            ))}
+          </ListPreview>
+        )}
+        {billCount > 0 && (
+          <ListPreview
+            label={LIST_LABELS.bills}
+            count={billCount}
+            seeAll={`See all ${plural(billCount, "bill", "bills")} debated`}
+            seeAllHref={hrefWith({ list: "bills", q: null, type: null, show: null })}
+          >
+            {billPreview.map((b) => (
+              <BillRow key={b.id} b={b as BillItem} to={withFrom(`/bills/${b.id}`)} />
+            ))}
+          </ListPreview>
+        )}
+        {sponsoredCount > 0 && (
+          <ListPreview
+            label={LIST_LABELS.sponsored}
+            count={sponsoredCount}
+            seeAll={`See all ${plural(sponsoredCount, "bill", "bills")} sponsored`}
+            seeAllHref={hrefWith({ list: "sponsored", q: null, type: null, show: null })}
+          >
+            {sponsored.map((b) => (
+              <SponsoredRow key={b.id} b={b as SponsoredItem} to={withFrom(`/bills/${b.id}`)} />
+            ))}
+          </ListPreview>
+        )}
       </section>
+
+      {sheet && (
+        <ListSheet
+          title={`${LIST_LABELS[sheet.list]} · ${(sheet.list === "topics" ? topicCount : sheet.list === "bills" ? billCount : sponsoredCount).toLocaleString()}`}
+          subtitle={`${displayName}, newest first`}
+          onClose={closeSheet}
+          controls={
+            <>
+              <SheetSearch
+                key={sheet.list}
+                value={sheet.q}
+                placeholder={`Search ${LIST_LABELS[sheet.list].toLowerCase()}`}
+                onSearch={(q) =>
+                  navigate(hrefWith({ q: q || null, show: null }), {
+                    preventScrollReset: true,
+                    replace: true,
+                  })
+                }
+              />
+              {sheet.list === "topics" && topicTypes.length > 1 && (
+                <div
+                  className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0 [&>*]:shrink-0"
+                  role="group"
+                  aria-label="Kind of topic"
+                >
+                  {[{ key: null, label: "All", count: topicCount }, ...topicTypes].map((t) => (
+                    <FilterChip
+                      key={t.key ?? "all"}
+                      selected={sheet.type === t.key}
+                      onClick={() =>
+                        navigate(hrefWith({ type: t.key, show: null }), {
+                          preventScrollReset: true,
+                          replace: true,
+                        })
+                      }
+                    >
+                      {t.label} <span className="ml-1 opacity-70">{t.count.toLocaleString()}</span>
+                    </FilterChip>
+                  ))}
+                </div>
+              )}
+            </>
+          }
+          footer={
+            <>
+              <span>
+                {sheet.total === null
+                  ? `Showing ${sheet.rows.length.toLocaleString()}${sheet.hasMore ? "" : " found"}`
+                  : `Showing ${sheet.rows.length.toLocaleString()} of ${sheet.total.toLocaleString()}`}
+              </span>
+              {sheet.hasMore && (
+                <ButtonLink
+                  to={hrefWith({ show: String(sheet.show + STEP) })}
+                  preventScrollReset
+                  replace
+                  className="h-11 md:h-8"
+                >
+                  Show more
+                </ButtonLink>
+              )}
+            </>
+          }
+        >
+          {sheet.rows.length === 0 ? (
+            <p className="py-6 text-sm text-muted">
+              {sheet.q
+                ? `No ${LIST_LABELS[sheet.list].toLowerCase()} match \u201c${sheet.q}\u201d.`
+                : `No ${LIST_LABELS[sheet.list].toLowerCase()} of this kind yet.`}
+            </p>
+          ) : (
+            <div className="divide-y divide-border">
+              {sheet.rows.map((r) =>
+                sheet.list === "topics" ? (
+                  <TopicRow key={r.id} t={r as TopicItem} to={withFrom(`/topics/${r.id}`)} />
+                ) : sheet.list === "bills" ? (
+                  <BillRow key={r.id} b={r as BillItem} to={withFrom(`/bills/${r.id}`)} />
+                ) : (
+                  <SponsoredRow key={r.id} b={r as SponsoredItem} to={withFrom(`/bills/${r.id}`)} />
+                )
+              )}
+            </div>
+          )}
+        </ListSheet>
+      )}
 
       {/* About: education and career from Parliament's website */}
       {bio.length > 0 && (
@@ -579,24 +729,150 @@ function parseBiography(raw: string | null | undefined) {
   return groups;
 }
 
-/** A closed list under the chart. Opens on click; open on load when the URL asks for it. */
-function ListToggle({
+/** One list under the grid: a small label, its newest rows, then "See all" (opens the pop-up). */
+function ListPreview({
   label,
-  open,
+  count,
+  seeAll,
+  seeAllHref,
   children,
 }: {
   label: string;
-  open: boolean;
+  count: number;
+  seeAll: string;
+  seeAllHref: string;
   children: React.ReactNode;
 }) {
   return (
-    <details open={open} className="group">
-      <summary className="inline-flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-accent hover:underline [&::-webkit-details-marker]:hidden">
-        <span className="text-xs transition-transform group-open:rotate-90">▶</span>
-        {label}
-      </summary>
-      <div className="mt-2">{children}</div>
-    </details>
+    <div className="mt-6">
+      <h3 className={EYEBROW}>
+        {label} · {count.toLocaleString()}
+      </h3>
+      <div className="mt-2 divide-y divide-border">{children}</div>
+      {count > PREVIEW && (
+        <Link
+          to={seeAllHref}
+          preventScrollReset
+          aria-haspopup="dialog"
+          className="inline-flex h-8 items-center text-sm font-medium text-accent hover:underline"
+        >
+          {seeAll} →
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** The search box in the pop-up. Waits until typing pauses, then updates the list. */
+function SheetSearch({
+  value,
+  placeholder,
+  onSearch,
+}: {
+  value: string;
+  placeholder: string;
+  onSearch: (q: string) => void;
+}) {
+  const [text, setText] = useState(value);
+  // Keep the latest callback in a ref, so a re-render while the list loads
+  // doesn't restart the timer and send the same search again.
+  const onSearchRef = useRef(onSearch);
+  useEffect(() => {
+    onSearchRef.current = onSearch;
+  });
+  const sent = useRef(value);
+  useEffect(() => {
+    const q = text.trim();
+    if (q === sent.current) return;
+    const timer = setTimeout(() => {
+      sent.current = q;
+      onSearchRef.current(q);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return (
+    <form
+      role="search"
+      className="mt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        sent.current = text.trim();
+        onSearch(text.trim());
+      }}
+    >
+      <input
+        type="search"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="h-11 w-full rounded-control border border-border bg-bg px-3 text-sm md:h-8"
+      />
+    </form>
+  );
+}
+
+type TopicItem = {
+  id: string;
+  title: string;
+  sectionType: string | null;
+  date: string;
+  house: string;
+  speechCount: number;
+};
+type BillItem = {
+  id: string;
+  name: string;
+  billNumber: string | null;
+  stages: (string | null)[] | null;
+  firstSeen: string;
+  lastSeen: string;
+  speeches: number;
+};
+type SponsoredItem = {
+  id: string;
+  name: string;
+  billNumber: string | null;
+  year: number | null;
+  stages: (string | null)[] | null;
+  sittings: number | null;
+};
+
+function TopicRow({ t, to }: { t: TopicItem; to: string }) {
+  return (
+    <Row
+      to={to}
+      title={t.title}
+      meta={[t.sectionType, fmt(t.date), t.house]}
+      count={t.speechCount}
+    />
+  );
+}
+
+function BillRow({ b, to }: { b: BillItem; to: string }) {
+  return (
+    <Row
+      to={to}
+      title={b.name}
+      meta={[
+        b.billNumber,
+        b.stages?.filter(Boolean).join(", "),
+        `${fmt(b.firstSeen)}${b.firstSeen !== b.lastSeen ? ` – ${fmt(b.lastSeen)}` : ""}`,
+      ]}
+      count={b.speeches}
+    />
+  );
+}
+
+function SponsoredRow({ b, to }: { b: SponsoredItem; to: string }) {
+  return (
+    <Row
+      to={to}
+      title={b.name}
+      meta={[b.billNumber, b.year, b.stages?.filter(Boolean).join(", ")]}
+      count={b.sittings ?? 0}
+      unit="sittings"
+    />
   );
 }
 
@@ -624,11 +900,13 @@ function Row({
       </div>
       <div className="shrink-0 text-right">
         <div className="text-sm font-semibold">{count}</div>
-        <div className="text-xs text-muted">{unit}</div>
+        <div className="text-xs text-muted">{count === 1 ? (SINGULAR[unit] ?? unit) : unit}</div>
       </div>
     </div>
   );
 }
+
+const SINGULAR: Record<string, string> = { speeches: "speech", sittings: "sitting" };
 
 function plural(n: number, one: string, many: string) {
   return `${n.toLocaleString()} ${n === 1 ? one : many}`;

@@ -19,6 +19,7 @@ import { ModelBadge } from "~/components/ModelBadge";
 import { NewsCoverage } from "~/components/NewsCoverage";
 import { Breadcrumb } from "~/components/ui/Breadcrumb";
 import { MarkdownContent } from "~/components/ui/MarkdownContent";
+import { breadcrumbTrail } from "~/lib/breadcrumb-trail.server";
 import { getFromParam } from "~/lib/navigation";
 import {
   type BillJourneyItem,
@@ -48,7 +49,8 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   if (!bill) throw data("Bill not found", { status: 404 });
   const [journey, news] = await Promise.all([getBillJourney(params.id!), getBillNews(params.id!)]);
   const from = getFromParam(new URL(request.url), "/bills");
-  return { bill, journey, news, from };
+  const trail = await breadcrumbTrail(from, { label: "Bills", to: from });
+  return { bill, journey, news, trail };
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -161,7 +163,7 @@ function buildFlow(journey: BillJourneyItem[]): { nodes: BillNode[]; edges: Edge
 }
 
 export default function BillDetail({ loaderData }: Route.ComponentProps) {
-  const { bill, journey, news, from } = loaderData;
+  const { bill, journey, news, trail } = loaderData;
   const resolvedTheme = useResolvedTheme();
   const [selected, setSelected] = useState<BillJourneyItem | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -206,11 +208,7 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
     <div className="page-frame py-12">
       {/* Bill header */}
       <div className="mb-8">
-        <Breadcrumb
-          className="mb-1"
-          trail={[{ label: "Bills", to: from }]}
-          current="Bill overview"
-        />
+        <Breadcrumb className="mb-1" trail={trail} current="Bill overview" />
         <h1 className="font-serif text-3xl mb-2">{bill.name}</h1>
         <div className="flex flex-wrap gap-4 text-sm text-muted">
           {bill.billNumber && <span>{bill.billNumber}</span>}
