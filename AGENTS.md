@@ -93,9 +93,28 @@ Short, direct, human. Kenya-first framing for a Kenyan audience ("MPs", "Senate"
 - PR and issue text is plain technical writing for the whole team: state what changed and why in direct sentences, skip marketing tone and filler phrases, and prefer bullets for lists of changes or options. Keep the first paragraph a summary a reviewer can act on.
 - Never edit `app/types/generated/` by hand; run `make sync-types` and commit the diff. When msingi struct changes land, this repo needs a follow-up sync PR.
 
+## Use a git worktree for each task
+
+Coding agents (and people running several things at once) should work in a [git worktree](https://git-scm.com/docs/git-worktree), not in the main checkout. Give each task its own worktree and branch:
+
+```bash
+git fetch origin
+git worktree add ../bunge-hub-<topic> -b <type>/<topic> origin/main   # e.g. ../bunge-hub-party-search, feat/party-search
+cd ../bunge-hub-<topic>
+cp ../bunge-hub/.env .env && npm install
+# … work, lint, format, build, push, open the PR …
+cd ../bunge-hub && git worktree remove ../bunge-hub-<topic>
+```
+
+- **Why.** Two agents in one checkout switch branches under each other and mix up uncommitted changes. A worktree keeps each task's branch, files and `node_modules` apart, and the main checkout stays on `main`.
+- **Put worktrees next to the main checkouts**, in the same parent folder as `bunge-hub` and `msingi`, so `make sync-types` still finds `../msingi`.
+- **A worktree starts without `.env` or `node_modules`**: copy `.env` from the main checkout (it is git-ignored, never commit it) and run `npm install`. Run one `npm run dev` per worktree, on its own port (`npm run dev -- --port 5174`).
+- **The local database is shared.** Every worktree reads the same PostgreSQL from `compose.yml`; start it once from any of them.
+- **Clean up** with `git worktree remove` once the PR is merged, and `git worktree prune` for any left behind.
+
 ## Working with the sibling repo
 
 msingi (the Rust pipeline that fills this database) is expected as a sibling checkout at `../msingi` for `make sync-types`, but nothing else depends on it. The contract between the repos is:
 - the generated transcript types in `app/types/generated/` (re-sync after struct changes),
 - the shared PostgreSQL schema (msingi owns migrations),
-- the `sitting_section_timestamps` and transcript segment tables its youtube enrichment fills.
+- the `sitting_section_timestamps` and `sitting_captions` tables its youtube enrichment fills.
