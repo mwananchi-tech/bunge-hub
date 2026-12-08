@@ -23,7 +23,8 @@ export async function listSittings({
     const yearFilter = year ? db`AND EXTRACT(YEAR FROM s.date) = ${year}` : db``;
     return db`
     SELECT s.id, s.url, s.date, s.house, s.session_type,
-           coalesce(s.generated_summary, s.summary) AS summary, s.pdf_url, s.youtube_url,
+           -- The list clamps the summary to two lines; send only the start of it.
+           left(coalesce(s.generated_summary, s.summary), 400) AS summary, s.pdf_url, s.youtube_url,
            coalesce(source.source_url, s.url) AS source_url,
            source.base_url AS source_base_url,
            coalesce(bill_previews.items, '[]'::json) AS bill_previews,
@@ -79,9 +80,25 @@ export async function listSittings({
   });
 }
 
+/** Sittings older than this are not kept in Redis. The row carries the
+ *  whole transcript (~150 kB), most visits are to recent sittings, and the
+ *  free Redis plan's bandwidth would otherwise go on one-off reads of old
+ *  ones. Their pages are still held by the edge cache. */
+const SITTING_CACHE_DAYS = 90;
+
+function isRecentSitting(sitting: { date?: Date | string | null } | null) {
+  if (!sitting?.date) return false;
+  const ageMs = Date.now() - new Date(sitting.date).getTime();
+  return ageMs <= SITTING_CACHE_DAYS * 24 * 60 * 60 * 1000;
+}
+
 export async function getSittingById(id: string) {
-  return cached("sittings.getSittingById", { id }, TTL.detail, async () => {
-    const [sitting] = await db`
+  return cached(
+    "sittings.getSittingById",
+    { id },
+    TTL.detail,
+    async () => {
+      const [sitting] = await db`
     SELECT s.id, s.url, s.date, s.house, s.session_type, s.summary,
            s.generated_summary, s.generated_summary_model, s.sentiment,
            s.source, s.pdf_url, s.raw_json, s.youtube_url,
@@ -98,8 +115,10 @@ export async function getSittingById(id: string) {
     ) source ON TRUE
     WHERE s.id = ${id}
   `;
-    return sitting ?? null;
-  });
+      return sitting ?? null;
+    },
+    { shouldStore: isRecentSitting }
+  );
 }
 
 // Bills and topics discussed in one sitting (same rules as the list previews, no limit).
@@ -200,7 +219,7 @@ export async function getSittingSectionTimestamps(sittingId: string) {
   const rows = await cached(
     "sittings.getSittingSectionTimestamps",
     { sittingId },
-    TTL.detail,
+    TTL.stable,
     async () => db`
       SELECT section_type, subsection_title, start_ms
       FROM sitting_section_timestamps

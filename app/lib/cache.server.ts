@@ -3,13 +3,19 @@ import { redis } from "~/lib/redis.server";
 /** Bump to drop every cached entry, e.g. after a query's result shape changes. */
 const CACHE_VERSION = 1;
 
-/** TTLs in seconds. msingi writes new data in batches, so entries expire
- *  rather than being invalidated; these bound how stale a page can be. */
+/** TTLs in seconds. msingi writes new data in scheduled batches, never in
+ *  response to a visitor: news every 3 hours (shown only once the daily
+ *  enrichment links it), summaries daily, bill stages and member standings
+ *  twice a week, new sittings twice a week and twice a month. Entries expire
+ *  rather than being invalidated, so these bound how stale a page can be. */
 export const TTL = {
-  /** Lists, counts and home-page aggregates: change as new sittings land. */
-  list: 10 * 60,
-  /** One sitting, member, bill or topic: rarely changes once scraped. */
-  detail: 60 * 60,
+  /** Lists, counts, search and home-page aggregates. */
+  list: 60 * 60,
+  /** One sitting, member, bill or topic, and what hangs off it. */
+  detail: 6 * 60 * 60,
+  /** Data that changes twice a week at most: committees, the member map,
+   *  member profiles, a sitting's video timestamps. */
+  stable: 24 * 60 * 60,
 } as const;
 
 // postgres.js returns Date objects for date/timestamp columns; plain JSON
@@ -44,13 +50,15 @@ function stableStringify(value: unknown): string {
 /**
  * Read-through cache for a query. `name` identifies the query and `args`
  * its inputs; together they form the key. On a miss, or if Redis is not
- * configured or fails, `load` runs against Postgres as before.
+ * configured or fails, `load` runs against Postgres as before. `shouldStore`
+ * can keep a loaded value out of Redis, e.g. a large row few visitors read.
  */
 export async function cached<T>(
   name: string,
   args: unknown,
   ttlSeconds: number,
-  load: () => Promise<T>
+  load: () => Promise<T>,
+  { shouldStore }: { shouldStore?: (value: T) => boolean } = {}
 ): Promise<T> {
   if (!redis) return load();
   const key = `bh:v${CACHE_VERSION}:${name}:${stableStringify(args ?? null)}`;
@@ -63,6 +71,7 @@ export async function cached<T>(
   }
 
   const value = await load();
+  if (shouldStore && !shouldStore(value)) return value;
   try {
     // Spread arrays so postgres.js RowList metadata (count, columns...) is not stored.
     const plain = Array.isArray(value) ? [...value] : value;
