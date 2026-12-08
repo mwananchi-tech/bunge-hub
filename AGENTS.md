@@ -24,15 +24,15 @@ app/
 
 ## Commands
 
-| Command | Purpose |
-|---|---|
-| `npm run dev` | Dev server with HMR |
-| `npm run lint` / `lint:fix` | ESLint (includes React Compiler rules; refs during render and conditional hooks are errors) |
-| `npm run format` / `format:fix` | Prettier |
-| `npm run build` | Production build (CI uses a placeholder `DATABASE_URL`) |
-| `npm run typecheck` | Route typegen + tsc. Note: CI does not run this; `bills.$id.tsx` has pre-existing errors. Don't add new ones. |
-| `make sync-types` (`npm run sync-types`) | Sync `app/types/generated/` from msingi. Uses a sibling `../msingi` checkout when present, otherwise fetches the committed bindings from GitHub (any ref via `MSINGI_REF=`, also as an env var with npm: `MSINGI_REF=feat/x npm run sync-types`). No local msingi required. |
-| `make sync-types-from-source` (`npm run sync-types:from-source`) | Regenerate the types from the msingi Rust source itself via `cargo install --git` (needs the Rust toolchain; first run compiles, then cached). Use for branches whose bindings are not committed, or to verify them. |
+| Command                                                          | Purpose                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                                                    | Dev server with HMR                                                                                                                                                                                                                                                         |
+| `npm run lint` / `lint:fix`                                      | ESLint (includes React Compiler rules; refs during render and conditional hooks are errors)                                                                                                                                                                                 |
+| `npm run format` / `format:fix`                                  | Prettier                                                                                                                                                                                                                                                                    |
+| `npm run build`                                                  | Production build (CI uses a placeholder `DATABASE_URL`)                                                                                                                                                                                                                     |
+| `npm run typecheck`                                              | Route typegen + tsc. Note: CI does not run this; `bills.$id.tsx` has pre-existing errors. Don't add new ones.                                                                                                                                                               |
+| `make sync-types` (`npm run sync-types`)                         | Sync `app/types/generated/` from msingi. Uses a sibling `../msingi` checkout when present, otherwise fetches the committed bindings from GitHub (any ref via `MSINGI_REF=`, also as an env var with npm: `MSINGI_REF=feat/x npm run sync-types`). No local msingi required. |
+| `make sync-types-from-source` (`npm run sync-types:from-source`) | Regenerate the types from the msingi Rust source itself via `cargo install --git` (needs the Rust toolchain; first run compiles, then cached). Use for branches whose bindings are not committed, or to verify them.                                                        |
 
 CI (`.github/workflows/ci.yml`) runs lint, format, and build on PRs into main. Vercel deploys every branch as a preview and main as production.
 
@@ -54,7 +54,7 @@ CI (`.github/workflows/ci.yml`) runs lint, format, and build on PRs into main. V
 
 Tokens are CSS custom properties on `@theme static` in `app.css`, so every colour is also a Tailwind utility: `text-muted`, `bg-surface`, `border-border`, `text-accent`, `bg-accent-subtle`, and so on.
 
-- **bg** is the page, **surface** is a raised card or inset, **border** is a hairline, **muted** is secondary text, **accent** (the parliamentary red) is the single interactive brand colour, **secondary** (the gold family, darkened for contrast) marks bills and the Senate.
+- **bg** is the page, **surface** is a raised card or inset, **border** is a hairline, **muted** is secondary text, **accent** (the parliamentary red) is the single interactive brand colour, **secondary** (the gold family, darkened for contrast) marks bills, the Senate, and a member's facts (the Profile summary frame).
 - Prefer the semantic utilities (`text-muted`) over raw values, and the derived roles (`bg-accent-subtle`) over mixing your own opacities. They follow light/dark automatically.
 - The `.dark` override swaps the palette; the toggle lives in the Nav (`ThemeToggle`, bootstrapped in `root.tsx` via `lib/theme.ts`). Components never know the theme; they only use roles.
 - Focus is global: `:focus-visible` uses the accent ring. Never remove it; do not build per-component focus styles.
@@ -64,7 +64,24 @@ Tokens are CSS custom properties on `@theme static` in `app.css`, so every colou
 
 - `font-serif` is Newsreader, for headings and display numbers (`font-serif text-3xl` on page titles, `text-xl` on section headers). Body text is Inter, the default.
 - Numbers that align matter: `tabular-nums` on counts, timestamps, and stats.
-- Uppercase `tracking-widest text-xs text-muted` is the eyebrow/label pattern (see "Session Summary", "Full transcript").
+- Uppercase `tracking-widest text-xs text-muted` is the eyebrow/label pattern (see "Session Summary", "Full transcript"). Inside a gold frame, and on the labels that group a section's content (Education, Career), the eyebrow uses `text-secondary`.
+
+### Spacing and grouping
+
+Spacing is on the 8px grid: every margin, padding and gap is 4, 8, 12, 16, 24, 32, 48 or 64px (Tailwind `1, 2, 3, 4, 6, 8, 12, 16`). Space does the grouping; lines don't.
+
+- **Between sections: 48px (`mt-12`), no divider line.** A section is a `font-serif text-xl` heading, an optional one-line intro 4px under it (`mb-1`), then its content 16px under that (`mb-4`). See the Members page and the member profile.
+- **Between groups inside a section: 24px (`mt-6`).** A group is an eyebrow label, its content 8px under it (`mt-2`). Example: Education and Career under About. Groups sit closer than sections, so the eye reads them as parts of one thing.
+- **Between rows of a list: 8px of space, or a hairline (`divide-y divide-border`) when the rows are dense links.** Never a line under the last row, and never a line next to a section break.
+
+### Frames
+
+A frame is a filled box that sets a group apart: `rounded` (4px), `p-4`, a fill colour, **no outline**. The fill already makes the edge, and an outline on top is one line too many.
+
+- `bg-secondary-subtle`: a member's official facts (the Profile summary).
+- `bg-surface`: a neutral inset when the content has no special meaning.
+- One frame per group. Don't nest frames, and don't put a frame inside a bordered card.
+- Chips and buttons keep their thin outline: that marks them as things you can click, not as frames.
 
 ### Components and layout
 
@@ -115,6 +132,7 @@ cd ../bunge-hub && git worktree remove ../bunge-hub-<topic>
 ## Working with the sibling repo
 
 msingi (the Rust pipeline that fills this database) is expected as a sibling checkout at `../msingi` for `make sync-types`, but nothing else depends on it. The contract between the repos is:
+
 - the generated transcript types in `app/types/generated/` (re-sync after struct changes),
 - the shared PostgreSQL schema (msingi owns migrations),
 - the `sitting_section_timestamps` and `sitting_captions` tables its youtube enrichment fills.

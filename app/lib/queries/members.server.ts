@@ -173,7 +173,7 @@ export async function listMembers({
 export async function getMemberById(id: string) {
   const [m] = await db`
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
-           m.biography, m.positions, m.committees,
+           m.biography, m.positions, m.committees, m.party_abbreviation,
            m.speeches_total, m.bills_total, m.speeches_last_year,
            m.status, m.standing_end, m.standing_ended_on, m.standing_source_url,
            source.source_url, source.base_url AS source_base_url
@@ -435,5 +435,94 @@ export async function getMemberActivity(limit = 10): Promise<MemberActivity> {
       top: { mps: rank("National Assembly"), senators: rank("Senate") },
       withBills: { mps: withBills("National Assembly"), senators: withBills("Senate") },
     };
+  });
+}
+
+export interface MemberActivityDay {
+  /** "2025-07-16" */
+  day: string;
+  speeches: number;
+  billsDebated: number;
+  billsSponsored: number;
+}
+
+/**
+ * A member's activity per sitting day, for the grid on their profile.
+ * The grid groups the days into weeks (All time) or shows them one by one (a year).
+ * Speeches are counted the same way as the header total (getMemberStats).
+ * A bill counts once on each day the member spoke on it.
+ * A sponsored bill counts on the day it was first mentioned in Parliament,
+ * because bills have no "date introduced" of their own.
+ */
+export async function getMemberActivityByDay(memberId: string): Promise<MemberActivityDay[]> {
+  return cached("members.getMemberActivityByDay", { memberId }, TTL.detail, async () => {
+    const rows = await db`
+    WITH speeches AS (
+      SELECT to_char(s.date, 'YYYY-MM-DD') AS day, sum(ss.speech_count)::int AS n
+      FROM sitting_speakers ss
+      JOIN speakers sp ON sp.id = ss.speaker_id
+      JOIN sittings s ON s.id = ss.sitting_id
+      WHERE sp.member_id = ${memberId}
+        AND ss.active
+      GROUP BY 1
+    ),
+    debated AS (
+      SELECT to_char(bm.date, 'YYYY-MM-DD') AS day, count(DISTINCT bm.bill_id)::int AS n
+      FROM bill_mention_speakers bms
+      JOIN bill_mentions bm ON bm.id = bms.bill_mention_id
+      JOIN speakers sp ON sp.id = bms.speaker_id
+      WHERE sp.member_id = ${memberId}
+        AND bms.active
+        AND bm.active
+      GROUP BY 1
+    ),
+    sponsored AS (
+      SELECT to_char(first_seen, 'YYYY-MM-DD') AS day, count(*)::int AS n
+      FROM (
+        SELECT min(bm.date) AS first_seen
+        FROM bills b
+        JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
+        WHERE b.sponsor_id = ${memberId}
+        GROUP BY b.id
+      ) firsts
+      GROUP BY 1
+    )
+    SELECT day,
+           coalesce(sp.n, 0)::int AS speeches,
+           coalesce(d.n, 0)::int  AS bills_debated,
+           coalesce(so.n, 0)::int AS bills_sponsored
+    FROM speeches sp
+    FULL JOIN debated d USING (day)
+    FULL JOIN sponsored so USING (day)
+    WHERE day IS NOT NULL
+    ORDER BY day
+  `;
+    return rows as unknown as MemberActivityDay[];
+  });
+}
+
+/** The topics a member spoke on most, for "Most interested in". */
+export async function getMemberTopTopics(memberId: string, limit = 3) {
+  return cached("members.getMemberTopTopics", { memberId, limit }, TTL.detail, async () => {
+    return db<{ id: string; title: string; speeches: number }[]>`
+    SELECT min(t.id::text)::uuid AS id, t.title, sum(ts.speech_count)::int AS speeches
+    FROM topic_speakers ts
+    JOIN topics t ON t.id = ts.topic_id
+    JOIN speakers sp ON sp.id = ts.speaker_id
+    WHERE sp.member_id = ${memberId}
+      AND ts.active
+      AND t.active
+    GROUP BY t.title
+    ORDER BY speeches DESC, t.title
+    LIMIT ${limit}
+  `;
+  });
+}
+
+/** How many sittings a House has held, for "Spoke in 24 of 505 sittings". */
+export async function getHouseSittingCount(house: string) {
+  return cached("members.getHouseSittingCount", { house }, TTL.detail, async () => {
+    const [r] = await db`SELECT count(*)::int AS count FROM sittings WHERE house = ${house}`;
+    return r.count as number;
   });
 }
