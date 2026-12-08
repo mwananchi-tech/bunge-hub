@@ -6,7 +6,10 @@ const STATIC = ["/", "/bills", "/members", "/topics", "/sittings", "/about"];
 
 export async function loader() {
   const [bills, members, topics, sittings] = await Promise.all([
-    db`SELECT id FROM bills`,
+    // Only bills a transcript debates, as the bills list shows (#98). The
+    // rest are Kenya Law listings never debated this Parliament, or headings
+    // once misread as bills.
+    db`SELECT id FROM bills b WHERE EXISTS (SELECT 1 FROM bill_mentions bm WHERE bm.bill_id = b.id AND bm.active)`,
     db`SELECT id FROM members`,
     db`SELECT id FROM topics WHERE active`,
     db`SELECT id FROM sittings`,
