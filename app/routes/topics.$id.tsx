@@ -7,6 +7,7 @@ import { NewsCoverage } from "~/components/NewsCoverage";
 import { Breadcrumb } from "~/components/ui/Breadcrumb";
 import { Button, ButtonLink, buttonClasses } from "~/components/ui/Button";
 import { MarkdownContent } from "~/components/ui/MarkdownContent";
+import { breadcrumbTrail } from "~/lib/breadcrumb-trail.server";
 import { getFromParam } from "~/lib/navigation";
 import { getTopicNews } from "~/lib/queries/news.server";
 import { getTopic, getTopicSpeakers } from "~/lib/queries/topics.server";
@@ -36,7 +37,8 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     getTopicNews(params.id!),
   ]);
   const from = getFromParam(new URL(request.url), "/topics");
-  return { topic, speakers, news, from };
+  const trail = await breadcrumbTrail(from, { label: "Topics", to: from });
+  return { topic, speakers, news, trail };
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -70,7 +72,7 @@ const INITIAL = 8;
 const BATCH = 8;
 
 export default function TopicDetail({ loaderData }: Route.ComponentProps) {
-  const { topic: t, speakers, news, from } = loaderData;
+  const { topic: t, speakers, news, trail } = loaderData;
   const [shownCount, setShownCount] = useState(INITIAL);
   const [expandedSpeaker, setExpandedSpeaker] = useState<number | null>(null);
 
@@ -88,7 +90,7 @@ export default function TopicDetail({ loaderData }: Route.ComponentProps) {
       <div className="max-w-4xl">
         {/* Header */}
         <div className="mb-8">
-          <Breadcrumb trail={[{ label: "Topics", to: from }]} current={t.sectionType} />
+          <Breadcrumb trail={trail} current={t.sectionType} />
           <h1 className="font-serif text-3xl mb-3 leading-snug">{t.title}</h1>
           <div
             className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm mb-5"
