@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import type { SearchResult } from "~/lib/queries/search.server";
+import { snippetParts } from "~/lib/search-snippet";
 
 type ResultType = SearchResult["type"];
 type Tab = "all" | ResultType;
@@ -253,6 +254,26 @@ export function CommandPalette({ open, onClose }: Props) {
                         >
                           {item.subtitle}
                         </span>
+                        {item.snippet && (
+                          <span
+                            className="mt-0.5 block text-xs line-clamp-2"
+                            style={{ color: "var(--color-muted)" }}
+                          >
+                            <span className="font-medium">In AI summary: </span>
+                            {snippetParts(item.snippet).map((part, i) =>
+                              part.match ? (
+                                <mark
+                                  key={i}
+                                  className="rounded-sm bg-accent-subtle px-0.5 text-accent"
+                                >
+                                  {part.text}
+                                </mark>
+                              ) : (
+                                <span key={i}>{part.text}</span>
+                              )
+                            )}
+                          </span>
+                        )}
                       </span>
                     </button>
                   );
