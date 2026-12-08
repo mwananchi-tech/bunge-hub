@@ -49,7 +49,9 @@ Keep these in mind when reading Bunge Hub:
 - **News coverage starts from December 2026**, when we began collecting stories, and only covers the outlets listed above. A bill or topic with no stories shown may still have been in the news.
 - **A sitting shows up once its Hansard is published**, by Parliament or by Mzalendo. Parliament usually publishes a few days after the sitting, so the newest sittings can take a little while to appear.
 
-Spotted a mistake? [Tell us on GitHub](https://github.com/mwananchi-tech/bunge-hub/issues/new/choose).
+Spotted a mistake? [Tell us on GitHub](https://github.com/mwananchi-tech/bunge-hub/issues/new/choose), or email [hello@c12i.xyz](mailto:hello@c12i.xyz).
+
+If the Hansard names you and you want something here corrected or removed, email [hello@c12i.xyz](mailto:hello@c12i.xyz) with a link to the page. You don't need a GitHub account, and the request stays private.
 
 ## Open source
 
