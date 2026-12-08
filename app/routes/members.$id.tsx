@@ -7,11 +7,11 @@ import { Breadcrumb } from "~/components/ui/Breadcrumb";
 import { InfoTooltip } from "~/components/ui/InfoTooltip";
 import { Pagination } from "~/components/ui/Pagination";
 import { formatMemberName } from "~/lib/member-name";
-import { memberSeat } from "~/lib/member-seat";
+import { type SeatKind, memberSeat } from "~/lib/member-seat";
 import { getFromParam } from "~/lib/navigation";
 import {
   getHouseSittingCount,
-  getMemberActivityByMonth,
+  getMemberActivityByDay,
   getMemberBillCount,
   getMemberBills,
   getMemberById,
@@ -65,15 +65,15 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     getMemberSponsoredBills(member.id),
     getMemberBillCount(member.id),
     getMemberTopicCount(member.id),
-    getMemberActivityByMonth(member.id),
+    getMemberActivityByDay(member.id),
     getMemberTopTopics(member.id, 3),
     getHouseSittingCount(member.house),
     getMemberBills(member.id, tab === "bills" ? page : 1, BILL_LIMIT),
     getMemberTopics(member.id, tab === "topics" ? page : 1, TOPIC_LIMIT),
   ]);
 
-  const today = new Date();
-  const now = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+  // Today in Nairobi, as YYYY-MM-DD, so the grid ends on the right day.
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
 
   return {
     member,
@@ -84,7 +84,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     activity,
     topTopics,
     houseSittings,
-    now,
+    today,
     bills: billRows.slice(0, BILL_LIMIT),
     billsHasMore: billRows.length > BILL_LIMIT,
     topics: topicRows.slice(0, TOPIC_LIMIT),
@@ -125,7 +125,7 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
     activity,
     topTopics,
     houseSittings,
-    now,
+    today,
     bills,
     billsHasMore,
     topics,
@@ -137,10 +137,12 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
   const positions: string[] = m.positions ?? [];
   const committees: string[] = m.committees ?? [];
   const displayName = formatMemberName(m.name);
+  const firstName = displayName.split(" ")[0];
   const primaryPosition =
     positions.find((p) => !p.startsWith("A member of the"))?.replace(/^Elected to be /, "") ?? null;
   const seat = memberSeat({ house: m.house, constituency: m.constituency, county: m.county });
   const sittingsAttended = stats?.sittingsAttended ?? 0;
+  const bio = parseBiography(m.biography);
 
   return (
     <div className="page-frame py-12">
@@ -151,7 +153,7 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
       />
 
       {/* Header */}
-      <div className="flex gap-6 mb-8">
+      <div className="flex gap-6">
         <MemberAvatar
           name={displayName}
           src={m.photoUrl}
@@ -195,17 +197,21 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
             </p>
           )}
 
-          {/* Seat, place and House on one line; party on its own quiet line */}
+          {/* Seat, place and House on one line; the party on its own line with a building icon */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
             {seat ? (
               <SeatChip kind={seat.kind} label={seat.label} />
             ) : (
               m.constituency && <span>{m.constituency}</span>
             )}
-            <span>{[seat?.place, m.house].filter(Boolean).join(" · ")}</span>
+            <span>{[seat?.place?.split(" · ")[0], m.house].filter(Boolean).join(" · ")}</span>
           </div>
-          {m.party && <p className="text-sm text-muted mt-1">{m.party}</p>}
-          {primaryPosition && <p className="text-sm text-muted mt-1">{primaryPosition}</p>}
+          {m.party && (
+            <p className="mt-2 flex items-start gap-2 text-sm text-muted">
+              <PartyIcon />
+              <span>{m.party}</span>
+            </p>
+          )}
 
           <div className="flex flex-wrap items-end gap-x-8 gap-y-3 mt-4">
             <Stat label="Sittings" value={sittingsAttended} />
@@ -219,47 +225,60 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
               />
             </div>
           </div>
-
-          {committees.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 mt-4">
-              <span className="text-xs font-medium uppercase tracking-widest text-muted mr-1">
-                Committees
-              </span>
-              {committees.slice(0, 6).map((c, i) => {
-                const clean = committeeName(c);
-                return (
-                  <Link
-                    key={i}
-                    to={`/members?committee=${encodeURIComponent(clean.toLowerCase())}&house=${encodeURIComponent(m.house)}`}
-                    className="text-xs px-2 py-1 rounded border border-border text-muted transition-colors hover:border-accent"
-                  >
-                    {clean}
-                  </Link>
-                );
-              })}
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Shows up */}
-      {houseSittings > 0 && (
-        <div className="mb-6 rounded-lg border border-border p-4">
-          <p className="text-base font-medium">
-            Spoke in {sittingsAttended.toLocaleString()} of {houseSittings.toLocaleString()}{" "}
-            sittings
-          </p>
-          <p className="text-sm text-muted">Shows up</p>
-        </div>
-      )}
+      {/* Profile summary: the member's facts in one gold frame */}
+      <section className="mt-12">
+        <h2 className="font-serif text-xl mb-4">Profile summary</h2>
+        <dl className="grid gap-x-6 gap-y-4 rounded bg-secondary-subtle p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Fact label="Position" value={seatPosition(seat?.kind)} />
+          {primaryPosition && <Fact label="Role" value={primaryPosition} />}
+          {m.party && (
+            <Fact
+              label="Party"
+              value={m.partyAbbreviation ? `${m.party} (${m.partyAbbreviation})` : m.party}
+            />
+          )}
+          {seat?.kind === "mp" && seat.place ? (
+            <>
+              <Fact label="Constituency" value={seat.place.split(" · ")[0]} />
+              {seat.place.includes(" · ") && (
+                <Fact label="County" value={seat.place.split(" · ")[1]} />
+              )}
+            </>
+          ) : (
+            seat?.place && <Fact label="Represents" value={seat.place} />
+          )}
+          <Fact label="House" value={m.house} />
+          <Fact label="Parliament" value="13th Parliament (2022 to 2027)" />
+          {committees.length > 0 && (
+            <div className="sm:col-span-2 lg:col-span-4">
+              <dt className={EYEBROW}>Committees</dt>
+              <dd className="mt-2 flex flex-wrap gap-2">
+                {committees.map((c, i) => {
+                  const clean = committeeName(c);
+                  return (
+                    <Link
+                      key={i}
+                      to={`/members?committee=${encodeURIComponent(clean.toLowerCase())}&house=${encodeURIComponent(m.house)}`}
+                      className="rounded border border-border bg-bg px-2 py-1 text-xs text-muted transition-colors hover:border-accent"
+                    >
+                      {clean}
+                    </Link>
+                  );
+                })}
+              </dd>
+            </div>
+          )}
+        </dl>
+      </section>
 
-      {/* Most interested in */}
+      {/* Topics most interested in */}
       {topTopics.length > 0 && (
-        <div className="mb-8">
-          <h2 className="text-xs font-medium uppercase tracking-widest text-muted">
-            Most interested in
-          </h2>
-          <p className="text-sm text-muted mt-1 mb-2">The topics they spoke on most</p>
+        <section className="mt-12">
+          <h2 className="font-serif text-xl mb-1">Topics most interested in</h2>
+          <p className="text-sm text-muted mb-4">The topics they spoke on most</p>
           <div className="flex flex-wrap gap-2">
             {topTopics.map((t) => (
               <Link
@@ -271,17 +290,26 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
               </Link>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Activity over time */}
-      <section className="border-t border-border pt-8">
+      {/* Activity in Parliament */}
+      <section className="mt-12">
         <h2 className="font-serif text-xl mb-1">Activity in Parliament</h2>
-        <p className="text-sm text-muted mb-4">
-          Month by month since the current Parliament began in September 2022. Hover a box to see
-          what they did.
+        <p className="max-w-2xl mb-4">
+          {houseSittings > 0 && (
+            <>
+              {displayName} spoke in{" "}
+              <strong className="font-semibold">
+                {sittingsAttended.toLocaleString()} of {houseSittings.toLocaleString()} sittings
+              </strong>
+              .{" "}
+            </>
+          )}
+          Here is {firstName}&rsquo;s activity since the current Parliament began in September 2022.
+          Hover or tap a square to see more.
         </p>
-        <ActivityGrid months={activity} now={now} />
+        <ActivityGrid days={activity} today={today} />
 
         <div className="mt-6 space-y-3">
           {topicCount > 0 && (
@@ -357,8 +385,110 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
           )}
         </div>
       </section>
+
+      {/* About: education and career from Parliament's website */}
+      {bio.length > 0 && (
+        <section className="mt-12">
+          <h2 className="font-serif text-xl mb-1">About</h2>
+          {bio.map((group) => (
+            <div key={group.label} className="mt-6 first-of-type:mt-4">
+              <h3 className={EYEBROW}>{group.label}</h3>
+              <ul className="mt-2">
+                {group.items.map((item, i) => (
+                  <li
+                    key={i}
+                    className="flex flex-col gap-0 py-1 text-sm sm:flex-row sm:justify-between sm:gap-4"
+                  >
+                    <span>{item.text}</span>
+                    {item.years && (
+                      <span className="shrink-0 text-muted tabular-nums">{item.years}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <p className="mt-4 text-xs text-muted">
+            From the member&rsquo;s page on the Parliament of Kenya website.
+          </p>
+        </section>
+      )}
     </div>
   );
+}
+
+/** The eyebrow label: small uppercase text above a group. Gold-brown, the secondary text colour. */
+const EYEBROW = "text-xs font-medium uppercase tracking-widest text-secondary";
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className={EYEBROW}>{label}</dt>
+      <dd className="mt-1 text-sm">{value}</dd>
+    </div>
+  );
+}
+
+/** A columned building, for the party line. Drawn inline so it costs nothing to load. */
+function PartyIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="mt-0.5 shrink-0 text-secondary"
+    >
+      <path d="M3 21h18M5 21V10M9.5 21V10M14.5 21V10M19 21V10M2 10l10-6 10 6z" />
+    </svg>
+  );
+}
+
+function seatPosition(kind: SeatKind | undefined) {
+  switch (kind) {
+    case "mp":
+      return "MP (elected)";
+    case "woman-rep":
+      return "Woman Representative";
+    case "senator":
+      return "Senator (elected)";
+    case "nominated-mp":
+      return "Nominated MP";
+    case "nominated-senator":
+      return "Nominated Senator";
+    default:
+      return "Speaker";
+  }
+}
+
+/**
+ * Parliament's biographies read "Education: A 2018 to 2021; B 2002 to 2005. Career & Experience: C 2006 to 2017".
+ * Split them into labelled lists with the years pulled out. Anything that doesn't fit is left out.
+ */
+function parseBiography(raw: string | null | undefined) {
+  if (!raw) return [];
+  const groups: { label: string; items: { text: string; years: string | null }[] }[] = [];
+  const pieces = raw.split(/(Education|Career & Experience):/);
+  for (let i = 1; i < pieces.length; i += 2) {
+    const label = pieces[i] === "Education" ? "Education" : "Career";
+    const items = pieces[i + 1]
+      .trim()
+      .replace(/\.\s*$/, "")
+      .split(/;\s*/)
+      .map((e) => e.trim().replace(/\.$/, ""))
+      .filter(Boolean)
+      .map((e) => {
+        const match = e.match(/^(.*?)\s+(\d{4}\s+to\s+\d{4}|\d{4})$/);
+        return match ? { text: match[1], years: match[2] } : { text: e, years: null };
+      });
+    if (items.length) groups.push({ label, items });
+  }
+  return groups;
 }
 
 /** A closed list under the chart. Opens on click; open on load when the URL asks for it. */
@@ -419,7 +549,7 @@ function plural(n: number, one: string, many: string) {
 /** "A member of the Education Committee." or "Member of the Education" → "Education" */
 function committeeName(raw: string) {
   return raw
-    .replace(/^(The Chair(person)?|Vice[- ]Chair(person)?|A member|Member) of the /i, "")
+    .replace(/^(The )?(Chair(person)?|Vice[- ]Chair(person)?|A member|Member) of the /i, "")
     .replace(/ committee\.?$/i, "")
     .trim();
 }
