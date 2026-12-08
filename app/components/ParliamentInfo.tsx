@@ -357,6 +357,31 @@ const CONTENT: Record<InfoTopic, { eyebrow: string; title: string; body: ReactNo
           The Quorum Bell is a familiar sound: it comes up in about two of every three National
           Assembly sittings.
         </p>
+        <Heading>How a vote happens</Heading>
+        <p>
+          When debate ends, the Speaker <b>puts the Question</b>. Members call out “Aye” or “No”,
+          and the Speaker says which side won. The Hansard notes it as{" "}
+          <i>(Question put and agreed to)</i>. Most votes on bills and motions go this way.
+        </p>
+        <ul className="mt-2 grid list-disc gap-1.5 pl-5">
+          <li>
+            <b>Put off.</b> The vote is often moved to a later sitting, usually because too few
+            members are in. This happens in about two of every five sittings.
+          </li>
+          <li>
+            <b>Division.</b> If members challenge the result, the Division Bell rings and each
+            member votes. The Hansard then lists who voted Aye and who voted No. This is much more
+            common in the Senate.
+          </li>
+          <li>
+            <b>County delegations.</b> On bills about counties, the Senate votes county by county:
+            each of the 47 counties casts one vote.
+          </li>
+          <li>
+            <b>Bills.</b> A bill gets a vote after its Second Reading, is gone through line by line
+            in the Committee of the Whole House, and is then “read a Third Time and passed”.
+          </li>
+        </ul>
         <Heading>Special sittings</Heading>
         <p className="mb-2 text-muted">Some sittings are set aside for one piece of business.</p>
         <div className="grid gap-2.5">
@@ -395,9 +420,9 @@ const CONTENT: Record<InfoTopic, { eyebrow: string; title: string; body: ReactNo
           ]}
         />
         <Source>
-          Source: Constitution of Kenya 2010, Articles 121, 125, 126, 132, 145, 152, 153 and 181;
-          the County Governments Act, section 33; and each House’s Standing Orders. Order, times and
-          counts from the Hansard transcripts on Bunge Hub.
+          Source: Constitution of Kenya 2010, Articles 121, 122, 123, 125, 126, 132, 145, 152, 153
+          and 181; the County Governments Act, section 33; and each House’s Standing Orders. Order,
+          times and counts from the Hansard transcripts on Bunge Hub.
         </Source>
       </>
     ),
