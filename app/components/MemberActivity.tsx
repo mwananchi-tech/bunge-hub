@@ -165,15 +165,6 @@ export function MemberActivity({ activity }: { activity: Activity }) {
               );
             })}
           </ol>
-          {members.length > PHONE_COUNT && (
-            <button
-              type="button"
-              onClick={() => setShowAll((v) => !v)}
-              className="mt-1 inline-flex min-h-11 items-center text-[13px] font-medium text-accent sm:hidden"
-            >
-              {showAll ? `Show top ${PHONE_COUNT}` : `Show all ${members.length}`}
-            </button>
-          )}
           {kind === "least-active" && (
             <p className="mt-2 text-xs leading-normal text-muted">
               Counts speeches matched to a member since 2022. A member elected in a by-election, or
@@ -182,13 +173,25 @@ export function MemberActivity({ activity }: { activity: Activity }) {
           )}
         </>
       )}
-      {/* The whole House in this order, where filters and search still work */}
-      <Link
-        to={viewAll}
-        className="mt-1 inline-flex min-h-11 items-center text-[13px] font-medium text-accent hover:underline md:min-h-8"
-      >
-        View all {houseLabel} →
-      </Link>
+      {/* Phone: "Show all 10" and "View all" share one row, 24px apart */}
+      <div className="mt-1 flex flex-wrap items-center gap-x-6">
+        {members.length > PHONE_COUNT && (
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="inline-flex min-h-11 cursor-pointer items-center text-[13px] font-medium text-accent sm:hidden"
+          >
+            {showAll ? `Show top ${PHONE_COUNT}` : `Show all ${members.length}`}
+          </button>
+        )}
+        {/* The whole House in this order, where filters and search still work */}
+        <Link
+          to={viewAll}
+          className="inline-flex min-h-11 items-center text-[13px] font-medium text-accent hover:underline md:min-h-8"
+        >
+          View all {houseLabel} →
+        </Link>
+      </div>
     </section>
   );
 }
