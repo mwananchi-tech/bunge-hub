@@ -19,6 +19,7 @@ import { StatTile } from "~/components/ui/StatTile";
 import { formatMemberName } from "~/lib/member-name";
 import { memberSeat } from "~/lib/member-seat";
 import { fromParam } from "~/lib/navigation";
+import { countCommittees } from "~/lib/queries/committees.server";
 import {
   type MemberSort,
   type MemberType,
@@ -53,8 +54,12 @@ const LIST_PARAMS = ["q", "house", "sort", "committee", "type", "page", "view"];
 export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const landing = !LIST_PARAMS.some((key) => url.searchParams.has(key));
-  const [list, activity] = await Promise.all([loadList(url), landing ? getMemberActivity() : null]);
-  return { ...list, activity };
+  const [list, activity, committeeCount] = await Promise.all([
+    loadList(url),
+    landing ? getMemberActivity() : null,
+    landing ? countCommittees() : 0,
+  ]);
+  return { ...list, activity, committeeCount };
 }
 
 async function loadList(url: URL) {
@@ -103,6 +108,7 @@ export function meta() {
 export default function MembersIndex({ loaderData }: Route.ComponentProps) {
   const {
     activity,
+    committeeCount,
     members,
     house,
     sort,
@@ -209,11 +215,11 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
       </div>
 
       {/* Search, Filters and Map. From sm up this row shares the stat tiles'
-          8 columns and 16px gaps: search spans three tiles, Filters and Map
-          split the fourth. Phones get search and Filters only; the map card
+          10 columns and 16px gaps: search spans four tiles, Filters and Map
+          split the fifth. Phones get search and Filters only; the map card
           below is their way to the map. */}
-      <div className="flex gap-2 sm:grid sm:grid-cols-8 sm:gap-4">
-        <Form method="get" role="search" className="min-w-0 flex-1 sm:col-span-6">
+      <div className="flex gap-2 sm:grid sm:grid-cols-10 sm:gap-4">
+        <Form method="get" role="search" className="min-w-0 flex-1 sm:col-span-8">
           {[...toParams(applied, undefined)].map(([k, v]) => (
             <input key={k} type="hidden" name={k} value={v} />
           ))}
@@ -260,7 +266,9 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
 
       {activity ? (
         <>
-          <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-4">
+          {/* Five tiles across from sm up. On phones they sit two across, and the
+              fifth (Counties) runs the full width. */}
+          <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-4">
             <StatTile
               value={activity.counts.mps}
               label="MPs"
@@ -271,8 +279,14 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
               label="Senators"
               to="/members?house=Senate"
             />
+            <StatTile value={committeeCount} label="Committees" to="/committees" />
             <StatTile value={CONSTITUENCIES} label="Constituencies" to="/members/map" />
-            <StatTile value={COUNTIES} label="Counties" to="/members/map" />
+            <StatTile
+              value={COUNTIES}
+              label="Counties"
+              to="/members/map"
+              className="col-span-2 sm:col-span-1"
+            />
           </div>
           <MemberActivity activity={activity} />
           <MapInvite />

@@ -1,14 +1,23 @@
-import { Link, data, redirect } from "react-router";
+import { useCallback } from "react";
+import { Link, data, redirect, useLocation, useNavigate } from "react-router";
 
 import { ActivityGrid } from "~/components/ActivityGrid";
+import { CommitteeSheet } from "~/components/CommitteeSheet";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { SeatChip } from "~/components/SeatChip";
 import { Breadcrumb } from "~/components/ui/Breadcrumb";
 import { InfoTooltip } from "~/components/ui/InfoTooltip";
 import { Pagination } from "~/components/ui/Pagination";
+import { committeeShortName, committeeTitle } from "~/lib/committee-name";
 import { formatMemberName } from "~/lib/member-name";
 import { type SeatKind, memberSeat } from "~/lib/member-seat";
 import { getFromParam } from "~/lib/navigation";
+import {
+  getCommittee,
+  getCommitteeMembers,
+  getCommitteeReports,
+  getMemberCommittees,
+} from "~/lib/queries/committees.server";
 import {
   getHouseSittingCount,
   getMemberActivityByDay,
@@ -27,13 +36,14 @@ import type { Route } from "./+types/members.$id";
 
 const BILL_LIMIT = 20;
 const TOPIC_LIMIT = 30;
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 type Tab = "sponsored" | "bills" | "topics";
 
 export async function loader({ params, request }: Route.LoaderArgs) {
   const routeParam = decodeURIComponent(params.id!);
   const url = new URL(request.url);
-  const isUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(routeParam);
+  const isUuid = UUID.test(routeParam);
   if (!isUuid) {
     const matches = await resolveLegacyMemberSlug(routeParam);
     if (matches.length > 1) throw data("Member route is ambiguous", { status: 409 });
@@ -49,6 +59,8 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   const tab = url.searchParams.get("tab") as Tab | null;
   const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
   const from = getFromParam(url, "/members");
+  // ?committee=<id> opens that committee in a pop-up over the profile
+  const committeeId = url.searchParams.get("committee");
 
   const [
     stats,
@@ -60,6 +72,8 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     houseSittings,
     billRows,
     topicRows,
+    memberCommittees,
+    openCommittee,
   ] = await Promise.all([
     getMemberStats(member.id),
     getMemberSponsoredBills(member.id),
@@ -70,6 +84,8 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     getHouseSittingCount(member.house),
     getMemberBills(member.id, tab === "bills" ? page : 1, BILL_LIMIT),
     getMemberTopics(member.id, tab === "topics" ? page : 1, TOPIC_LIMIT),
+    getMemberCommittees(member.id),
+    committeeId && UUID.test(committeeId) ? loadCommittee(committeeId) : null,
   ]);
 
   // Today in Nairobi, as YYYY-MM-DD, so the grid ends on the right day.
@@ -92,7 +108,21 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     tab,
     page,
     from,
+    memberCommittees,
+    openCommittee,
   };
+}
+
+/** A committee and everything its pop-up shows. The report cap sits well above
+ *  the largest committee's count (143), so the pop-up can search them all. */
+async function loadCommittee(id: string) {
+  const committee = await getCommittee(id);
+  if (!committee) return null;
+  const [members, reports] = await Promise.all([
+    getCommitteeMembers(id),
+    getCommitteeReports(id, { limit: 500 }),
+  ]);
+  return { ...committee, reportCount: committee.reports, members, reports: reports.slice(0, 500) };
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -132,7 +162,25 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
     topicsHasMore,
     tab,
     page,
+    memberCommittees,
+    openCommittee,
   } = loaderData;
+  const navigate = useNavigate();
+  const location = useLocation();
+  const committeeHref = (id: string) => {
+    const params = new URLSearchParams(location.search);
+    params.set("committee", id);
+    return `?${params}`;
+  };
+  const closeCommittee = useCallback(() => {
+    const params = new URLSearchParams(location.search);
+    params.delete("committee");
+    const search = params.toString();
+    navigate(search ? `?${search}` : location.pathname, {
+      preventScrollReset: true,
+      replace: true,
+    });
+  }, [location.search, location.pathname, navigate]);
 
   const positions: string[] = m.positions ?? [];
   const committees: string[] = m.committees ?? [];
@@ -252,24 +300,43 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
           )}
           <Fact label="House" value={m.house} />
           <Fact label="Parliament" value="13th Parliament (2022 to 2027)" />
-          {committees.length > 0 && (
+          {memberCommittees.length > 0 ? (
             <div className="sm:col-span-2 lg:col-span-4">
               <dt className={EYEBROW}>Committees</dt>
               <dd className="mt-2 flex flex-wrap gap-2">
-                {committees.map((c, i) => {
-                  const clean = committeeName(c);
-                  return (
-                    <Link
-                      key={i}
-                      to={`/members?committee=${encodeURIComponent(clean.toLowerCase())}&house=${encodeURIComponent(m.house)}`}
-                      className="rounded border border-border bg-bg px-2 py-1 text-xs text-muted transition-colors hover:border-accent"
-                    >
-                      {clean}
-                    </Link>
-                  );
-                })}
+                {memberCommittees.map((c) => (
+                  <Link
+                    key={c.id}
+                    to={committeeHref(c.id)}
+                    preventScrollReset
+                    aria-haspopup="dialog"
+                    className="rounded border border-border bg-bg px-2 py-1 text-xs text-muted transition-colors hover:border-accent"
+                  >
+                    {committeeShortName(c.name)}
+                  </Link>
+                ))}
               </dd>
             </div>
+          ) : (
+            committees.length > 0 && (
+              <div className="sm:col-span-2 lg:col-span-4">
+                <dt className={EYEBROW}>Committees</dt>
+                <dd className="mt-2 flex flex-wrap gap-2">
+                  {committees.map((c, i) => {
+                    const clean = committeeName(c);
+                    return (
+                      <Link
+                        key={i}
+                        to={`/members?committee=${encodeURIComponent(clean)}&house=${encodeURIComponent(m.house)}`}
+                        className="rounded border border-border bg-bg px-2 py-1 text-xs text-muted transition-colors hover:border-accent"
+                      >
+                        {clean}
+                      </Link>
+                    );
+                  })}
+                </dd>
+              </div>
+            )
           )}
         </dl>
       </section>
@@ -412,6 +479,27 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
             From the member&rsquo;s page on the Parliament of Kenya website.
           </p>
         </section>
+      )}
+
+      {openCommittee && (
+        <CommitteeSheet
+          key={openCommittee.id}
+          name={committeeTitle(openCommittee.name)}
+          house={openCommittee.house}
+          members={openCommittee.members}
+          reports={openCommittee.reports}
+          reportCount={openCommittee.reportCount}
+          hereId={m.id}
+          onClose={closeCommittee}
+          footerLink={
+            <Link
+              to={`/committees/${openCommittee.id}`}
+              className="inline-flex h-11 items-center font-medium text-accent hover:underline md:h-8"
+            >
+              View more on this committee →
+            </Link>
+          }
+        />
       )}
     </div>
   );
