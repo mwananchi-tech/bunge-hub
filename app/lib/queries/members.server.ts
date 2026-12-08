@@ -27,7 +27,7 @@ function committeeFilter(committee: string | undefined) {
 }
 
 export async function getCommitteesByHouse(house?: string) {
-  return cached("members.getCommitteesByHouse", { house }, TTL.list, async () => {
+  return cached("members.getCommitteesByHouse", { house }, TTL.stable, async () => {
     const houseFilter = house ? db`AND m.house = ${house}` : db``;
     // jsonb_array_elements_text lateral-joins each member to their committees
     // array, giving one row per (member, committee) pair.
@@ -68,32 +68,25 @@ export async function countMembers({
   memberType?: MemberType;
   sort?: MemberSort;
 } = {}) {
-  return cached(
-    "members.countMembers",
-    { house, q, committee, memberType, sort },
-    TTL.list,
-    async () => {
-      const houseFilter = house ? db`AND m.house = ${house}` : db``;
-      const searchFilter = q
-        ? db`AND (m.name ILIKE ${"%" + q + "%"} OR m.party ILIKE ${"%" + q + "%"} OR m.constituency ILIKE ${"%" + q + "%"} OR m.county ILIKE ${"%" + q + "%"} OR m.party_abbreviation ILIKE ${q.trim()})`
-        : db``;
-      const committeeWhere = committeeFilter(committee);
-      const typeFilter =
-        memberType === "nominated"
-          ? db`AND m.constituency ILIKE ${"nominated%"}`
-          : memberType === "woman-rep"
-            ? db`AND m.constituency ILIKE ${"Woman Representative%"}`
-            : memberType === "elected"
-              ? db`AND m.constituency NOT ILIKE ${"nominated%"} AND (m.constituency NOT ILIKE ${"Woman Representative%"} OR m.constituency IS NULL)`
-              : db``;
-      const [r] = await db`
+  const houseFilter = house ? db`AND m.house = ${house}` : db``;
+  const searchFilter = q
+    ? db`AND (m.name ILIKE ${"%" + q + "%"} OR m.party ILIKE ${"%" + q + "%"} OR m.constituency ILIKE ${"%" + q + "%"} OR m.county ILIKE ${"%" + q + "%"} OR m.party_abbreviation ILIKE ${q.trim()})`
+    : db``;
+  const committeeWhere = committeeFilter(committee);
+  const typeFilter =
+    memberType === "nominated"
+      ? db`AND m.constituency ILIKE ${"nominated%"}`
+      : memberType === "woman-rep"
+        ? db`AND m.constituency ILIKE ${"Woman Representative%"}`
+        : memberType === "elected"
+          ? db`AND m.constituency NOT ILIKE ${"nominated%"} AND (m.constituency NOT ILIKE ${"Woman Representative%"} OR m.constituency IS NULL)`
+          : db``;
+  const [r] = await db`
     SELECT count(*)::int AS n FROM members m
     WHERE m.parliament = '13th-parliament'
     ${houseFilter} ${searchFilter} ${committeeWhere} ${typeFilter} ${rankedFilter(sort)}
   `;
-      return r.n as number;
-    }
-  );
+  return r.n as number;
 }
 
 export async function listMembers({
@@ -158,7 +151,8 @@ export async function listMembers({
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
            m.role, m.speeches_total, m.bills_total, m.standing_end,
            coalesce(sum(ss.speech_count), 0)::int                     AS total_speeches,
-           (SELECT count(*) FROM bills b WHERE b.sponsor_id = m.id)::int AS bills_sponsored
+           (SELECT count(*) FROM bills b WHERE b.sponsor_id = m.id
+              AND EXISTS (SELECT 1 FROM bill_mentions dbm WHERE dbm.bill_id = b.id AND dbm.active))::int AS bills_sponsored
     FROM members m
     LEFT JOIN speakers sp ON sp.member_id = m.id AND sp.name !~* ${CHAIR_TURN.source}
     LEFT JOIN sitting_speakers ss ON ss.speaker_id = sp.id AND ss.active
@@ -177,8 +171,7 @@ export async function listMembers({
 }
 
 export async function getMemberById(id: string) {
-  return cached("members.getMemberById", { id }, TTL.detail, async () => {
-    const [m] = await db`
+  const [m] = await db`
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
            m.biography, m.positions, m.committees,
            m.speeches_total, m.bills_total, m.speeches_last_year,
@@ -195,8 +188,7 @@ export async function getMemberById(id: string) {
     ) source ON TRUE
     WHERE m.id = ${id}
   `;
-    return m ?? null;
-  });
+  return m ?? null;
 }
 
 export async function resolveLegacyMemberSlug(slug: string) {
@@ -221,11 +213,10 @@ export async function resolveLegacyMemberSlug(slug: string) {
 }
 
 export async function getMemberBills(memberId: string, page = 1, limit = 20) {
-  return cached("members.getMemberBills", { memberId, page, limit }, TTL.detail, async () => {
-    const offset = (page - 1) * limit;
-    // Groups by bill rather than by mention so a member who spoke at multiple stages
-    // of the same bill gets one row with cumulative speech count and all distinct stages.
-    return db`
+  const offset = (page - 1) * limit;
+  // Groups by bill rather than by mention so a member who spoke at multiple stages
+  // of the same bill gets one row with cumulative speech count and all distinct stages.
+  return db`
     SELECT b.id, b.name, b.bill_number, b.year,
            count(DISTINCT bms.bill_mention_id)::int        AS segments,
            sum(bms.speech_count)::int                      AS speeches,
@@ -244,7 +235,6 @@ export async function getMemberBills(memberId: string, page = 1, limit = 20) {
     ORDER BY last_seen DESC, speeches DESC
     LIMIT ${limit + 1} OFFSET ${offset}
   `;
-  });
 }
 
 export async function getMemberTopics(memberId: string, page = 1, limit = 30) {
@@ -276,8 +266,7 @@ export async function getMemberTopics(memberId: string, page = 1, limit = 30) {
 }
 
 export async function getMemberSponsoredBills(memberId: string) {
-  return cached("members.getMemberSponsoredBills", { memberId }, TTL.detail, async () => {
-    return db`
+  return db`
     SELECT b.id, b.name, b.bill_number, b.year,
            count(DISTINCT bm.sitting_id)::int  AS sittings,
            array_agg(DISTINCT bm.stage)
@@ -285,17 +274,15 @@ export async function getMemberSponsoredBills(memberId: string) {
            min(bm.date) AS first_seen,
            max(bm.date) AS last_seen
     FROM bills b
-    LEFT JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
+    JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
     WHERE b.sponsor_id = ${memberId}
     GROUP BY b.id
     ORDER BY max(bm.date) DESC NULLS LAST, b.name
   `;
-  });
 }
 
 export async function getMemberBillCount(memberId: string) {
-  return cached("members.getMemberBillCount", { memberId }, TTL.detail, async () => {
-    const [r] = await db`
+  const [r] = await db`
     SELECT count(DISTINCT b.id)::int AS count
     FROM bill_mention_speakers bms
     JOIN bill_mentions bm ON bm.id = bms.bill_mention_id
@@ -305,8 +292,7 @@ export async function getMemberBillCount(memberId: string) {
       AND bms.active
       AND bm.active
   `;
-    return r.count as number;
-  });
+  return r.count as number;
 }
 
 export async function getMemberTopicCount(memberId: string) {
@@ -325,8 +311,7 @@ export async function getMemberTopicCount(memberId: string) {
 }
 
 export async function getMemberStats(memberId: string) {
-  return cached("members.getMemberStats", { memberId }, TTL.detail, async () => {
-    const [stats] = await db`
+  const [stats] = await db`
     SELECT
       count(DISTINCT ss.sitting_id)::int AS sittings_attended,
       sum(ss.speech_count)::int          AS total_speeches
@@ -335,8 +320,7 @@ export async function getMemberStats(memberId: string) {
     WHERE sp.member_id = ${memberId}
       AND ss.active
   `;
-    return stats;
-  });
+  return stats;
 }
 
 export type MapMember = {
@@ -363,8 +347,7 @@ export type MapMember = {
  *  or topic counts: those subqueries made this take about 15 seconds, and
  *  the map only needs to say who represents each county. */
 export async function listMembersWithCounty() {
-  return cached("members.listMembersWithCounty", null, TTL.list, async () => {
-    return db<MapMember[]>`
+  return db<MapMember[]>`
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.role,
            m.constituency, m.county, m.standing_end
     FROM members m
@@ -372,7 +355,6 @@ export async function listMembersWithCounty() {
       AND m.standing_end IS NULL
     ORDER BY m.name
   `;
-  });
 }
 
 export type ActivityKind = "most-active" | "least-active" | "most-bills";
@@ -410,7 +392,8 @@ export async function getMemberActivity(limit = 10): Promise<MemberActivity> {
       db<ActivityMember[]>`
       SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
              coalesce(sum(ss.speech_count), 0)::int AS speeches,
-             (SELECT count(*) FROM bills b WHERE b.sponsor_id = m.id)::int AS bills
+             (SELECT count(*) FROM bills b WHERE b.sponsor_id = m.id
+                AND EXISTS (SELECT 1 FROM bill_mentions dbm WHERE dbm.bill_id = b.id AND dbm.active))::int AS bills
       FROM members m
       LEFT JOIN speakers sp ON sp.member_id = m.id AND sp.name !~* ${CHAIR_TURN.source}
       LEFT JOIN sitting_speakers ss ON ss.speaker_id = sp.id AND ss.active

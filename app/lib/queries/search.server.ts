@@ -1,3 +1,4 @@
+import { TTL, cached } from "~/lib/cache.server";
 import { db } from "~/lib/db.server";
 
 export type SearchResult = {
@@ -12,8 +13,15 @@ export type SearchResult = {
 };
 
 /** Up to `perType` results for each type, so a busy type (topics) can't crowd out the others. */
-export async function search(query: string, perType = 20): Promise<SearchResult[]> {
-  if (query.trim().length < 2) return [];
+export async function search(rawQuery: string, perType = 20): Promise<SearchResult[]> {
+  // Every match below ignores case (pg_trgm, ILIKE, English text search), so
+  // "Ruto" and "ruto " can share one cache entry.
+  const query = rawQuery.trim().toLowerCase();
+  if (query.length < 2) return [];
+  return cached("search.search", { query, perType }, TTL.list, () => runSearch(query, perType));
+}
+
+async function runSearch(query: string, perType: number): Promise<SearchResult[]> {
   // Three branches unified by UNION ALL, each using a different matching strategy:
   // - Members: pg_trgm word_similarity for fuzzy name/constituency/county matching,
   //   plus an exact match on party initials ("ODM"). The
@@ -67,9 +75,11 @@ export async function search(query: string, perType = 20): Promise<SearchResult[
         FROM bill_mentions bm
         WHERE bm.bill_id = b.id AND bm.active
       ) last ON TRUE
-      WHERE to_tsvector('english', b.name) @@ websearch_to_tsquery('english', ${query})
+      WHERE (to_tsvector('english', b.name) @@ websearch_to_tsquery('english', ${query})
          OR b.name ILIKE ${"%" + query + "%"}
-         OR b.bill_number ILIKE ${"%" + query + "%"}
+         OR b.bill_number ILIKE ${"%" + query + "%"})
+        -- Only bills a transcript still debates.
+        AND last.date IS NOT NULL
 
       UNION ALL
 
