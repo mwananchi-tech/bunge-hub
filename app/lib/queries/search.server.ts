@@ -71,9 +71,11 @@ async function runSearch(query: string, perType: number): Promise<SearchResult[]
         FROM bill_mentions bm
         WHERE bm.bill_id = b.id AND bm.active
       ) last ON TRUE
-      WHERE to_tsvector('english', b.name) @@ websearch_to_tsquery('english', ${query})
+      WHERE (to_tsvector('english', b.name) @@ websearch_to_tsquery('english', ${query})
          OR b.name ILIKE ${"%" + query + "%"}
-         OR b.bill_number ILIKE ${"%" + query + "%"}
+         OR b.bill_number ILIKE ${"%" + query + "%"})
+        -- Only bills a transcript still debates.
+        AND last.date IS NOT NULL
 
       UNION ALL
 

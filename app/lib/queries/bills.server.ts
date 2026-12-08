@@ -88,7 +88,10 @@ export async function listBills({
            array_agg(DISTINCT bm.stage)
              FILTER (WHERE bm.stage IS NOT NULL)           AS stages
     FROM bills b
-    LEFT JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
+    -- A bill no transcript debates any more (a heading misread as a bill, or
+    -- one only older re-ingests named) stays out of lists and counts. Its
+    -- page still opens from a link.
+    JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
     WHERE TRUE
     ${searchFilter}
     ${houseFilter}
@@ -110,7 +113,10 @@ export async function countBills({
   const [r] = await db`
     SELECT count(DISTINCT b.id)::int AS n
     FROM bills b
-    LEFT JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
+    -- A bill no transcript debates any more (a heading misread as a bill, or
+    -- one only older re-ingests named) stays out of lists and counts. Its
+    -- page still opens from a link.
+    JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
     WHERE TRUE ${searchFilter} ${houseFilter} ${statusFilter}
   `;
   return r.n as number;
@@ -125,7 +131,10 @@ export async function countBillsByStage({ q, house }: { q?: string; house?: stri
   const rows = await db<{ stageKind: BillStageKind | null; n: number }[]>`
     SELECT b.stage_kind, count(DISTINCT b.id)::int AS n
     FROM bills b
-    LEFT JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
+    -- A bill no transcript debates any more (a heading misread as a bill, or
+    -- one only older re-ingests named) stays out of lists and counts. Its
+    -- page still opens from a link.
+    JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
     WHERE b.stage_kind IS NOT NULL ${searchFilter} ${houseFilter}
     GROUP BY b.stage_kind
   `;
