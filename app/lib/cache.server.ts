@@ -1,7 +1,7 @@
 import { redis } from "~/lib/redis.server";
 
 /** Bump to drop every cached entry, e.g. after a query's result shape changes. */
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
 
 /** TTLs in seconds. msingi writes new data in scheduled batches, never in
  *  response to a visitor: news every 3 hours (shown only once the daily

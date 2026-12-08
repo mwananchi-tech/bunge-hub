@@ -11,7 +11,7 @@ With Bunge Hub you can:
 - **Follow a bill** and see where it stands: still being debated, passed, signed into law, or dropped.
 - **Watch a sitting** when Parliament has a recording, and jump straight to the part you care about.
 - **See what the news said** about a bill or a matter raised in the House, next to what was said in the chamber.
-- **Search everything** (members, bills and topics) from one box. Press Ctrl+K, or ⌘K on a Mac.
+- **Search everything** (members, bills and topics) from one box, including what their AI summaries say. Press Ctrl+K, or ⌘K on a Mac.
 
 It covers the **13th Parliament** (September 2022 to today), in both the National Assembly and the Senate.
 

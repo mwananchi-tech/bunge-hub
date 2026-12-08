@@ -1,5 +1,6 @@
 import { TTL, cached } from "~/lib/cache.server";
 import { db } from "~/lib/db.server";
+import { MATCH_END, MATCH_START } from "~/lib/search-snippet";
 
 export type SearchResult = {
   type: "member" | "bill" | "topic";
@@ -10,6 +11,9 @@ export type SearchResult = {
   score: number;
   /** How many results of this type matched in total (the list itself is capped). */
   total: number;
+  /** Set when only the AI summary matched: a short excerpt around the match,
+   *  with the matched words between MATCH_START and MATCH_END (search-snippet.ts). */
+  snippet: string | null;
 };
 
 /** Up to `perType` results for each type, so a busy type (topics) can't crowd out the others. */
@@ -27,13 +31,19 @@ async function runSearch(query: string, perType: number): Promise<SearchResult[]
   //   plus an exact match on party initials ("ODM"). The
   //   %>> operator (word similarity threshold) drives the WHERE clause; greatest() across
   //   all similarity variants produces a comparable score.
-  // - Bills: full-text search via websearch_to_tsquery with ILIKE fallback for short
-  //   queries that don't produce valid tsquery tokens. ts_rank scores the results.
-  // - Topics: same full-text + ILIKE approach as bills.
-  // All three branches produce the same column shape. Bills and topics are ordered
-  // newest first (last debate date, sitting date), with score breaking ties; members
-  // have no date (recency is NULL) and stay ordered by score. Requires pg_trgm
-  // extension for member matching.
+  // - Bills: English full-text search on the name, with an ILIKE fallback on the name
+  //   and bill number for short queries that don't produce valid tsquery tokens, or
+  //   a match in the AI summary (summary_search_vector, msingi migration 0036). The
+  //   summary side is unstemmed ('simple'): stemmed, "housing" matches "House" in
+  //   nearly every summary. A query of only stopwords ("the") skips the summary side,
+  //   since 'simple' keeps stopwords and would match everything.
+  // - Topics: the same, on the title and the AI summary.
+  // All three branches produce the same column shape. A result whose name or title
+  // matches (tier 0) comes before one only its summary matches (tier 1); within a
+  // tier, bills and topics are newest first (last debate date, sitting date), with
+  // score breaking ties. Members have no date and stay ordered by score. Summary-only
+  // matches get a snippet, built only for the rows returned. Requires pg_trgm for
+  // member matching.
   return db<SearchResult[]>`
     WITH results AS (
       SELECT 'member'::text                                                  AS type,
@@ -50,7 +60,9 @@ async function runSearch(query: string, perType: number): Promise<SearchResult[]
                similarity(${query}, coalesce(m.county, '')),
                CASE WHEN m.party_abbreviation ILIKE ${query.trim()} THEN 0.6 ELSE 0 END
              )::float AS score,
-             NULL::date AS recency
+             NULL::date AS recency,
+             0 AS tier,
+             NULL::text AS summary
       FROM members m
       WHERE m.name %>> ${query}
          OR m.name ILIKE ${"%" + query + "%"}
@@ -67,8 +79,16 @@ async function runSearch(query: string, perType: number): Promise<SearchResult[]
              coalesce(b.bill_number, b.year::text, '')
                || coalesce(' · last debated ' || to_char(last.date, 'DD Mon YYYY'), ''),
              '/bills/' || b.id::text,
-             ts_rank(to_tsvector('english', b.name), websearch_to_tsquery('english', ${query}))::float,
-             last.date
+             (ts_rank(to_tsvector('english', b.name), websearch_to_tsquery('english', ${query}))
+               + 0.4 * ts_rank(b.summary_search_vector, websearch_to_tsquery('simple', ${query})))::float,
+             last.date,
+             CASE
+               WHEN to_tsvector('english', b.name) @@ websearch_to_tsquery('english', ${query})
+                 OR b.name ILIKE ${"%" + query + "%"}
+                 OR b.bill_number ILIKE ${"%" + query + "%"}
+               THEN 0 ELSE 1
+             END,
+             b.summary
       FROM bills b
       LEFT JOIN LATERAL (
         SELECT max(bm.date)::date AS date
@@ -76,6 +96,8 @@ async function runSearch(query: string, perType: number): Promise<SearchResult[]
         WHERE bm.bill_id = b.id AND bm.active
       ) last ON TRUE
       WHERE (to_tsvector('english', b.name) @@ websearch_to_tsquery('english', ${query})
+         OR (numnode(websearch_to_tsquery('english', ${query})) > 0
+             AND b.summary_search_vector @@ websearch_to_tsquery('simple', ${query}))
          OR b.name ILIKE ${"%" + query + "%"}
          OR b.bill_number ILIKE ${"%" + query + "%"})
         -- Only bills a transcript still debates.
@@ -88,19 +110,37 @@ async function runSearch(query: string, perType: number): Promise<SearchResult[]
              t.title,
              t.section_type || ' · ' || to_char(s.date, 'DD Mon YYYY'),
              '/topics/' || t.id::text,
-             ts_rank(to_tsvector('english', t.title), websearch_to_tsquery('english', ${query}))::float,
-             s.date::date
+             (ts_rank(to_tsvector('english', t.title), websearch_to_tsquery('english', ${query}))
+               + 0.4 * ts_rank(t.summary_search_vector, websearch_to_tsquery('simple', ${query})))::float,
+             s.date::date,
+             CASE
+               WHEN to_tsvector('english', t.title) @@ websearch_to_tsquery('english', ${query})
+                 OR t.title ILIKE ${"%" + query + "%"}
+               THEN 0 ELSE 1
+             END,
+             t.summary
       FROM topics t
       JOIN sittings s ON s.id = t.sitting_id
       WHERE t.active
         AND (to_tsvector('english', t.title) @@ websearch_to_tsquery('english', ${query})
+         OR (numnode(websearch_to_tsquery('english', ${query})) > 0
+             AND t.summary_search_vector @@ websearch_to_tsquery('simple', ${query}))
          OR t.title ILIKE ${"%" + query + "%"})
     )
-    SELECT type, id, title, subtitle, url_path, score, total
+    SELECT type, id, title, subtitle, url_path, score, total,
+           CASE WHEN tier = 1 THEN
+             ts_headline(
+               'simple',
+               -- Summaries are markdown; drop its markup so the excerpt reads as text.
+               regexp_replace(summary, '[#*_\`>|]+', '', 'g'),
+               websearch_to_tsquery('simple', ${query}),
+               ${`StartSel=${MATCH_START}, StopSel=${MATCH_END}, MaxWords=18, MinWords=8, MaxFragments=1, FragmentDelimiter=" … "`}
+             )
+           END AS snippet
     FROM (
       SELECT r.*,
              row_number() OVER (
-               PARTITION BY r.type ORDER BY r.recency DESC NULLS LAST, r.score DESC
+               PARTITION BY r.type ORDER BY r.tier, r.recency DESC NULLS LAST, r.score DESC
              ) AS rank,
              count(*) OVER (PARTITION BY r.type)::int                      AS total
       FROM results r

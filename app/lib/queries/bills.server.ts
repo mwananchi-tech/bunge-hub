@@ -68,7 +68,7 @@ export async function listBills({
   limit?: number;
 } = {}) {
   const offset = (page - 1) * limit;
-  const searchFilter = q ? db`AND b.name ILIKE ${`%${q}%`}` : db``;
+  const searchFilter = billSearchFilter(q);
   const houseFilter = house ? db`AND bm.house = ${house}` : db``;
   const statusFilter = status ? db`AND b.stage_kind = ${status}` : db``;
   const orderBy =
@@ -107,7 +107,7 @@ export async function countBills({
   house,
   status,
 }: { q?: string; house?: string; status?: BillStageKind } = {}) {
-  const searchFilter = q ? db`AND b.name ILIKE ${`%${q}%`}` : db``;
+  const searchFilter = billSearchFilter(q);
   const houseFilter = house ? db`AND bm.house = ${house}` : db``;
   const statusFilter = status ? db`AND b.stage_kind = ${status}` : db``;
   const [r] = await db`
@@ -126,7 +126,7 @@ export async function countBills({
 export async function countBillsByStage({ q, house }: { q?: string; house?: string } = {}): Promise<
   Partial<Record<BillStageKind, number>>
 > {
-  const searchFilter = q ? db`AND b.name ILIKE ${`%${q}%`}` : db``;
+  const searchFilter = billSearchFilter(q);
   const houseFilter = house ? db`AND bm.house = ${house}` : db``;
   const rows = await db<{ stageKind: BillStageKind | null; n: number }[]>`
     SELECT b.stage_kind, count(DISTINCT b.id)::int AS n
@@ -145,9 +145,26 @@ export async function countBillsByStage({ q, house }: { q?: string; house?: stri
   return counts;
 }
 
+/** A bill matches `q` by its name, or by its AI summary (unstemmed, see search.server.ts). */
+function billSearchFilter(q?: string) {
+  return q
+    ? db`AND (b.name ILIKE ${`%${q}%`}
+           OR (numnode(websearch_to_tsquery('english', ${q})) > 0
+               AND b.summary_search_vector @@ websearch_to_tsquery('simple', ${q})))`
+    : db``;
+}
+
 export async function getBill(id: string) {
   const [bill] = await db<Bill[]>`
-    SELECT b.*, m.id AS sponsor_id
+    -- Every column but summary_search_vector, which only search reads.
+    SELECT b.id, b.name, b.bill_number, b.year, b.house, b.sponsor, b.updated_at,
+           b.summary, b.summary_model, b.summary_input_hash, b.summary_prompt_version,
+           b.summary_generated_at, b.summary_stale_at,
+           b.tracker_url, b.stage, b.stage_kind, b.stage_date, b.stage_history, b.stage_checked_at,
+           b.document_url, b.document_kind, b.document_checked_at,
+           b.name_source, b.name_checked_at, b.news_checked_at,
+           b.kenya_law_url, b.kenya_law_work, b.kenya_law_date,
+           m.id AS sponsor_id
     FROM bills b
     LEFT JOIN members m ON m.id = b.sponsor_id
     WHERE b.id = ${id}
