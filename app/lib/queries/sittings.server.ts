@@ -19,7 +19,7 @@ export async function listSittings({
   const houseFilter = house ? db`AND s.house = ${house}` : db``;
   const yearFilter = year ? db`AND EXTRACT(YEAR FROM s.date) = ${year}` : db``;
   return db`
-    SELECT s.id, s.url, s.date, s.house, s.session_type,
+    SELECT s.id, s.url, s.date, s.house, s.session_type, s.source,
            -- The list clamps the summary to two lines; send only the start of it.
            left(coalesce(s.generated_summary, s.summary), 400) AS summary, s.pdf_url, s.youtube_url,
            coalesce(source.source_url, s.url) AS source_url,

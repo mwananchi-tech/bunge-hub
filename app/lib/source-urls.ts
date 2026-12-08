@@ -8,6 +8,14 @@ export function resolveSourceUrl(value: string, baseUrl?: string | null): string
   }
 }
 
+/**
+ * Whether a sitting's transcript was read from Parliament's own Hansard PDF.
+ * Such a sitting links to that PDF; mzalendo's page is only a copy.
+ */
+export function isFromParliament(source?: string | null): boolean {
+  return !!source && source.includes("parliament.go.ke");
+}
+
 export function sourceHost(url: string): string {
   try {
     return new URL(url).hostname;

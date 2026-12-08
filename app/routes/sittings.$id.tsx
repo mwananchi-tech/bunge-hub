@@ -24,7 +24,7 @@ import {
   type TopicTime,
   analyseSitting,
 } from "~/lib/sitting-stats";
-import { resolveSourceUrl, sourceHost } from "~/lib/source-urls";
+import { isFromParliament, resolveSourceUrl, sourceHost } from "~/lib/source-urls";
 import type { Contribution } from "~/types/generated/Contribution";
 import type { HansardSection } from "~/types/generated/HansardSection";
 import type { HansardSitting } from "~/types/generated/HansardSitting";
@@ -204,14 +204,18 @@ export default function SittingDetail({ loaderData }: Route.ComponentProps) {
           )}
 
           <div className="mt-6 flex flex-wrap gap-2">
-            <a
-              href={externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonClasses({ variant: "outlined", size: "sm" })}
-            >
-              View on {sourceHost(externalUrl)} ↗
-            </a>
+            {/* A transcript read from Parliament's Hansard PDF links to that
+                PDF; mzalendo's page is only a copy. */}
+            {!isFromParliament(s.source) && (
+              <a
+                href={externalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonClasses({ variant: "outlined", size: "sm" })}
+              >
+                View on {sourceHost(externalUrl)} ↗
+              </a>
+            )}
             {pdfUrl && (
               <a
                 href={pdfUrl}
@@ -219,7 +223,7 @@ export default function SittingDetail({ loaderData }: Route.ComponentProps) {
                 rel="noopener noreferrer"
                 className={buttonClasses({ variant: "outlined", size: "sm" })}
               >
-                Download PDF ↗
+                Download Hansard PDF ↗
               </a>
             )}
           </div>

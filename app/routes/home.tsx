@@ -330,7 +330,7 @@ function LatestSittingCard({ s }: { s: LatestSitting }) {
                 rel="noopener noreferrer"
                 className={buttonClasses({ variant: "text", size: "sm" })}
               >
-                PDF ↗
+                Hansard PDF ↗
               </a>
             )}
           </div>

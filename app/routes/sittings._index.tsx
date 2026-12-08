@@ -6,7 +6,7 @@ import { Button, ButtonLink, buttonClasses } from "~/components/ui/Button";
 import { Pagination } from "~/components/ui/Pagination";
 import { houseDotClass } from "~/lib/house";
 import { countSittings, listSittings } from "~/lib/queries/sittings.server";
-import { resolveSourceUrl, sourceHost } from "~/lib/source-urls";
+import { isFromParliament, resolveSourceUrl, sourceHost } from "~/lib/source-urls";
 import { youtubeThumbnail } from "~/lib/youtube";
 
 import type { Route } from "./+types/sittings._index";
@@ -19,6 +19,7 @@ type SittingListItem = {
   url: string;
   sourceUrl: string;
   sourceBaseUrl?: string;
+  source?: string | null;
   date: string | Date;
   house: string;
   sessionType: string;
@@ -253,14 +254,16 @@ export default function SittingsIndex({ loaderData }: Route.ComponentProps) {
                   >
                     View transcript
                   </ButtonLink>
-                  <a
-                    href={sourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={buttonClasses({ variant: "text", size: "sm" })}
-                  >
-                    {sourceHost(sourceUrl)} ↗
-                  </a>
+                  {!isFromParliament(s.source) && (
+                    <a
+                      href={sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={buttonClasses({ variant: "text", size: "sm" })}
+                    >
+                      {sourceHost(sourceUrl)} ↗
+                    </a>
+                  )}
                   {s.pdfUrl && (
                     <a
                       href={resolveSourceUrl(s.pdfUrl, s.sourceBaseUrl ?? s.sourceUrl)}
@@ -268,7 +271,7 @@ export default function SittingsIndex({ loaderData }: Route.ComponentProps) {
                       rel="noopener noreferrer"
                       className={buttonClasses({ variant: "text", size: "sm" })}
                     >
-                      PDF ↗
+                      Hansard PDF ↗
                     </a>
                   )}
                 </div>
