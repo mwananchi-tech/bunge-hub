@@ -1,3 +1,4 @@
+import { TTL, cached } from "~/lib/cache.server";
 import { db } from "~/lib/db.server";
 
 export type SearchResult = {
@@ -12,8 +13,15 @@ export type SearchResult = {
 };
 
 /** Up to `perType` results for each type, so a busy type (topics) can't crowd out the others. */
-export async function search(query: string, perType = 20): Promise<SearchResult[]> {
-  if (query.trim().length < 2) return [];
+export async function search(rawQuery: string, perType = 20): Promise<SearchResult[]> {
+  // Every match below ignores case (pg_trgm, ILIKE, English text search), so
+  // "Ruto" and "ruto " can share one cache entry.
+  const query = rawQuery.trim().toLowerCase();
+  if (query.length < 2) return [];
+  return cached("search.search", { query, perType }, TTL.list, () => runSearch(query, perType));
+}
+
+async function runSearch(query: string, perType: number): Promise<SearchResult[]> {
   // Three branches unified by UNION ALL, each using a different matching strategy:
   // - Members: pg_trgm word_similarity for fuzzy name/constituency/county matching. The
   //   %>> operator (word similarity threshold) drives the WHERE clause; greatest() across

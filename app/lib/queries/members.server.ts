@@ -27,7 +27,7 @@ function committeeFilter(committee: string | undefined) {
 }
 
 export async function getCommitteesByHouse(house?: string) {
-  return cached("members.getCommitteesByHouse", { house }, TTL.list, async () => {
+  return cached("members.getCommitteesByHouse", { house }, TTL.stable, async () => {
     const houseFilter = house ? db`AND m.house = ${house}` : db``;
     // jsonb_array_elements_text lateral-joins each member to their committees
     // array, giving one row per (member, committee) pair.
@@ -175,7 +175,7 @@ export async function listMembers({
 }
 
 export async function getMemberById(id: string) {
-  return cached("members.getMemberById", { id }, TTL.detail, async () => {
+  return cached("members.getMemberById", { id }, TTL.stable, async () => {
     const [m] = await db`
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
            m.biography, m.positions, m.committees,
@@ -361,7 +361,7 @@ export type MapMember = {
  *  or topic counts: those subqueries made this take about 15 seconds, and
  *  the map only needs to say who represents each county. */
 export async function listMembersWithCounty() {
-  return cached("members.listMembersWithCounty", null, TTL.list, async () => {
+  return cached("members.listMembersWithCounty", null, TTL.stable, async () => {
     return db<MapMember[]>`
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.role,
            m.constituency, m.county, m.standing_end

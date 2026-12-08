@@ -28,7 +28,10 @@ ${urls.map((url) => `  <url><loc>${url}</loc></url>`).join("\n")}
   return new Response(xml, {
     headers: {
       "Content-Type": "application/xml",
-      "Cache-Control": "public, max-age=86400",
+      // Vercel's CDN ignores a plain max-age on a function response, so
+      // without this every crawler fetch ran four table scans.
+      "Cache-Control": "public, max-age=3600",
+      "Vercel-CDN-Cache-Control": "max-age=86400, stale-while-revalidate=86400",
     },
   });
 }

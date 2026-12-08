@@ -28,7 +28,7 @@ It covers the **13th Parliament** (September 2022 to today), in both the Nationa
 
 A program called [msingi](https://github.com/mwananchi-tech/msingi), also built by Mwananchi Tech, checks Parliament's and Mzalendo's lists of sittings regularly. For each new sitting it reads the transcript, notes who spoke and about what, and files it under the right member, bill and topic.
 
-New information can take a couple of hours to show on every page.
+New information can take up to a day to show on every page.
 
 Curious about the details? Read [how the pipeline works](https://collinsmuriuki.xyz/how-the-odnelazm-ingest-pipeline-works/).
 

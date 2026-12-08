@@ -14,13 +14,30 @@ export const streamTimeout = 5_000;
 // repeat requests, from people or crawlers, then never reach the function,
 // Redis or Postgres. Vercel-CDN-Cache-Control is read by Vercel's CDN only;
 // browsers still revalidate, and a new deployment purges the edge cache.
-const EDGE_CACHE = "max-age=600, stale-while-revalidate=3600";
+//
+// msingi writes in scheduled batches, a few times a day at most (see TTL in
+// cache.server.ts), so pages can be held for a while. stale-while-revalidate
+// serves the held copy and refreshes it in the background, so a visitor never
+// waits on the database for a page that was cached before.
+const EDGE_CACHE = {
+  /** Home, lists, search and the map. */
+  list: "max-age=1800, stale-while-revalidate=86400",
+  /** One sitting, member, bill or topic. */
+  detail: "max-age=21600, stale-while-revalidate=86400",
+} as const;
+
+/** /sittings/123, /bills/45, /members/6, /topics/7, and their .data twins. */
+const DETAIL_PATH = /^\/(sittings|bills|members|topics)\/(?!map(\.data)?$)[^/]+$/;
 
 function setEdgeCache(request: Request, status: number, headers: Headers) {
   if (request.method !== "GET" || status !== 200) return;
   // A route that set its own caching (e.g. the sitemap) keeps it.
   if (headers.has("Cache-Control") || headers.has("Vercel-CDN-Cache-Control")) return;
-  headers.set("Vercel-CDN-Cache-Control", EDGE_CACHE);
+  const { pathname } = new URL(request.url);
+  headers.set(
+    "Vercel-CDN-Cache-Control",
+    EDGE_CACHE[DETAIL_PATH.test(pathname) ? "detail" : "list"]
+  );
 }
 
 /** Single-fetch `.data` responses for client-side navigation. */
