@@ -1,6 +1,7 @@
 import { Form } from "react-router";
 
 import { NoVideoThumbnail } from "~/components/NoVideoThumbnail";
+import { ParliamentInfo } from "~/components/ParliamentInfo";
 import { PreviewChips, type PreviewItem } from "~/components/PreviewChips";
 import { Button, ButtonLink, buttonClasses } from "~/components/ui/Button";
 import { Pagination } from "~/components/ui/Pagination";
@@ -140,7 +141,10 @@ export default function SittingsIndex({ loaderData }: Route.ComponentProps) {
   return (
     <div className="page-frame py-12">
       <div className="mb-8">
-        <h1 className="font-serif text-3xl mb-1">Sittings</h1>
+        <div className="mb-1 flex items-center gap-1">
+          <h1 className="font-serif text-3xl">Sittings</h1>
+          <ParliamentInfo topic="sittings" />
+        </div>
         <p className="text-sm text-muted">13th Parliament</p>
       </div>
 
