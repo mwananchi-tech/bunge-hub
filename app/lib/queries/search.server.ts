@@ -15,7 +15,8 @@ export type SearchResult = {
 export async function search(query: string, perType = 20): Promise<SearchResult[]> {
   if (query.trim().length < 2) return [];
   // Three branches unified by UNION ALL, each using a different matching strategy:
-  // - Members: pg_trgm word_similarity for fuzzy name/constituency/county matching. The
+  // - Members: pg_trgm word_similarity for fuzzy name/constituency/county matching,
+  //   plus an exact match on party initials ("ODM"). The
   //   %>> operator (word similarity threshold) drives the WHERE clause; greatest() across
   //   all similarity variants produces a comparable score.
   // - Bills: full-text search via websearch_to_tsquery with ILIKE fallback for short
@@ -30,7 +31,7 @@ export async function search(query: string, perType = 20): Promise<SearchResult[
       SELECT 'member'::text                                                  AS type,
              m.id::text                                                      AS id,
              m.name                                                          AS title,
-             coalesce(m.party, '') || ' · ' || coalesce(m.constituency, '') AS subtitle,
+             coalesce(m.party_abbreviation, m.party, '') || ' · ' || coalesce(m.constituency, '') AS subtitle,
              '/members/' || m.id::text                                       AS url_path,
              greatest(
                word_similarity(${query}, m.name),
@@ -38,7 +39,8 @@ export async function search(query: string, perType = 20): Promise<SearchResult[
                word_similarity(${query}, coalesce(m.constituency, '')),
                similarity(${query}, coalesce(m.constituency, '')),
                word_similarity(${query}, coalesce(m.county, '')),
-               similarity(${query}, coalesce(m.county, ''))
+               similarity(${query}, coalesce(m.county, '')),
+               CASE WHEN m.party_abbreviation ILIKE ${query.trim()} THEN 0.6 ELSE 0 END
              )::float AS score,
              NULL::date AS recency
       FROM members m
@@ -46,6 +48,8 @@ export async function search(query: string, perType = 20): Promise<SearchResult[
          OR m.name ILIKE ${"%" + query + "%"}
          OR m.constituency ILIKE ${"%" + query + "%"}
          OR m.county ILIKE ${"%" + query + "%"}
+         -- Party initials ("ODM") match whole, so "DA" doesn't find UDA.
+         OR m.party_abbreviation ILIKE ${query.trim()}
 
       UNION ALL
 

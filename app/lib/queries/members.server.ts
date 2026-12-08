@@ -75,7 +75,7 @@ export async function countMembers({
     async () => {
       const houseFilter = house ? db`AND m.house = ${house}` : db``;
       const searchFilter = q
-        ? db`AND (m.name ILIKE ${"%" + q + "%"} OR m.party ILIKE ${"%" + q + "%"} OR m.constituency ILIKE ${"%" + q + "%"} OR m.county ILIKE ${"%" + q + "%"})`
+        ? db`AND (m.name ILIKE ${"%" + q + "%"} OR m.party ILIKE ${"%" + q + "%"} OR m.constituency ILIKE ${"%" + q + "%"} OR m.county ILIKE ${"%" + q + "%"} OR m.party_abbreviation ILIKE ${q.trim()})`
         : db``;
       const committeeWhere = committeeFilter(committee);
       const typeFilter =
@@ -134,7 +134,9 @@ export async function listMembers({
       m.name         ILIKE ${"%" + q + "%"} OR
       m.party        ILIKE ${"%" + q + "%"} OR
       m.constituency ILIKE ${"%" + q + "%"} OR
-      m.county       ILIKE ${"%" + q + "%"}
+      m.county       ILIKE ${"%" + q + "%"} OR
+      -- Party initials ("ODM") match whole, so "DA" doesn't find UDA.
+      m.party_abbreviation ILIKE ${q.trim()}
     )
   `
         : db``;
