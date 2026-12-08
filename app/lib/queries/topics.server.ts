@@ -28,14 +28,13 @@ export async function listTopics({
   page?: number;
   limit?: number;
 } = {}) {
-  return cached("topics.listTopics", { tab, q, house, sort, page, limit }, TTL.list, async () => {
-    const types = tab === "hearings" ? HEARING_TYPES : tab === "" ? ALL_TYPES : QS_TYPES;
-    const offset = (page - 1) * limit;
-    const searchFilter = q ? db`AND t.title ILIKE ${`%${q}%`}` : db``;
-    const houseFilter = house ? db`AND s.house = ${house}` : db``;
-    const orderBy =
-      sort === "most-speeches" ? db`ORDER BY t.speech_count DESC` : db`ORDER BY s.date DESC`;
-    return db`
+  const types = tab === "hearings" ? HEARING_TYPES : tab === "" ? ALL_TYPES : QS_TYPES;
+  const offset = (page - 1) * limit;
+  const searchFilter = q ? db`AND t.title ILIKE ${`%${q}%`}` : db``;
+  const houseFilter = house ? db`AND s.house = ${house}` : db``;
+  const orderBy =
+    sort === "most-speeches" ? db`ORDER BY t.speech_count DESC` : db`ORDER BY s.date DESC`;
+  return db`
     SELECT t.id, t.title, t.section_type, t.speech_count,
            s.date, s.house,
            count(DISTINCT ts.speaker_id)::int AS speakers
@@ -50,7 +49,6 @@ export async function listTopics({
     ${orderBy}
     LIMIT ${limit + 1} OFFSET ${offset}
   `;
-  });
 }
 
 export async function countTopics({
@@ -76,8 +74,7 @@ export async function countTopics({
 }
 
 export async function getTopic(id: string) {
-  return cached("topics.getTopic", { id }, TTL.detail, async () => {
-    const [topic] = await db`
+  const [topic] = await db`
     SELECT t.*, s.id AS sitting_id, s.date, s.house, s.session_type,
            coalesce(source.source_url, s.url) AS sitting_url
     FROM topics t
@@ -91,17 +88,14 @@ export async function getTopic(id: string) {
     ) source ON TRUE
     WHERE t.id = ${id} AND t.active
   `;
-    return topic ?? null;
-  });
+  return topic ?? null;
 }
 
 export async function getTopicSpeakers(topicId: string) {
-  return cached("topics.getTopicSpeakers", { topicId }, TTL.detail, async () => {
-    return db`
+  return db`
     SELECT coalesce(m.name, sp.name)              AS name,
            m.id AS member_id, m.photo_url, m.party, m.constituency,
            sum(ts.speech_count)::int              AS speech_count,
-           string_agg(ts.contributions_text, E'\n\n') AS contributions_text,
            max(ts.summary)                        AS summary,
            max(ts.summary_model)                  AS summary_model
     FROM topic_speakers ts
@@ -112,5 +106,4 @@ export async function getTopicSpeakers(topicId: string) {
     GROUP BY coalesce(m.name, sp.name), m.id, m.photo_url, m.party, m.constituency
     ORDER BY sum(ts.speech_count) DESC
   `;
-  });
 }

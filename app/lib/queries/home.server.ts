@@ -39,8 +39,7 @@ export async function getTopMembersByHouse(house: string, limit = 8) {
 
 /** Bills by their latest debate, newest first, with that debate's date and House. */
 export async function getRecentBills(limit = 5) {
-  return cached("home.getRecentBills", { limit }, TTL.list, async () => {
-    return db`
+  return db`
       SELECT b.id, b.name, last.date, last.house
       FROM bills b
       JOIN LATERAL (
@@ -53,12 +52,10 @@ export async function getRecentBills(limit = 5) {
       ORDER BY last.date DESC, b.name
       LIMIT ${limit}
     `;
-  });
 }
 
 export async function getRecentTopics(limit = 8) {
-  return cached("home.getRecentTopics", { limit }, TTL.list, async () => {
-    return db`
+  return db`
     SELECT t.id, t.title, t.section_type, t.speech_count, s.date, s.house
     FROM topics t
     JOIN sittings s ON s.id = t.sitting_id
@@ -73,16 +70,13 @@ export async function getRecentTopics(limit = 8) {
     ORDER BY s.date DESC, t.speech_count DESC
     LIMIT ${limit}
   `;
-  });
 }
 
 export async function getRecentSittings(limit = 5) {
-  return cached("home.getRecentSittings", { limit }, TTL.list, async () => {
-    return db`
+  return db`
     SELECT id, date, house, session_type
     FROM sittings
     ORDER BY date DESC
     LIMIT ${limit}
   `;
-  });
 }

@@ -32,7 +32,6 @@ export type BillJourneySpeaker = {
   photo: string | null;
   party: string | null;
   speeches: number;
-  text: string | null;
   summary: string | null;
   summaryModel: string | null;
 };
@@ -68,20 +67,19 @@ export async function listBills({
   page?: number;
   limit?: number;
 } = {}) {
-  return cached("bills.listBills", { q, sort, house, status, page, limit }, TTL.list, async () => {
-    const offset = (page - 1) * limit;
-    const searchFilter = q ? db`AND b.name ILIKE ${`%${q}%`}` : db``;
-    const houseFilter = house ? db`AND bm.house = ${house}` : db``;
-    const statusFilter = status ? db`AND b.stage_kind = ${status}` : db``;
-    const orderBy =
-      sort === "most-debated"
-        ? db`ORDER BY count(DISTINCT bm.sitting_id) DESC NULLS LAST, b.name`
-        : sort === "most-speeches"
-          ? db`ORDER BY sum(bm.speech_count) DESC NULLS LAST, b.name`
-          : sort === "name"
-            ? db`ORDER BY b.name`
-            : db`ORDER BY max(bm.date) DESC NULLS LAST, b.name`;
-    return db`
+  const offset = (page - 1) * limit;
+  const searchFilter = q ? db`AND b.name ILIKE ${`%${q}%`}` : db``;
+  const houseFilter = house ? db`AND bm.house = ${house}` : db``;
+  const statusFilter = status ? db`AND b.stage_kind = ${status}` : db``;
+  const orderBy =
+    sort === "most-debated"
+      ? db`ORDER BY count(DISTINCT bm.sitting_id) DESC NULLS LAST, b.name`
+      : sort === "most-speeches"
+        ? db`ORDER BY sum(bm.speech_count) DESC NULLS LAST, b.name`
+        : sort === "name"
+          ? db`ORDER BY b.name`
+          : db`ORDER BY max(bm.date) DESC NULLS LAST, b.name`;
+  return db`
     SELECT b.id, b.name, b.bill_number, b.year, b.sponsor,
            b.stage, b.stage_kind, b.stage_date,
            count(DISTINCT bm.sitting_id)::int              AS sittings,
@@ -99,7 +97,6 @@ export async function listBills({
     ${orderBy}
     LIMIT ${limit + 1} OFFSET ${offset}
   `;
-  });
 }
 
 export async function countBills({
@@ -107,52 +104,46 @@ export async function countBills({
   house,
   status,
 }: { q?: string; house?: string; status?: BillStageKind } = {}) {
-  return cached("bills.countBills", { q, house, status }, TTL.list, async () => {
-    const searchFilter = q ? db`AND b.name ILIKE ${`%${q}%`}` : db``;
-    const houseFilter = house ? db`AND bm.house = ${house}` : db``;
-    const statusFilter = status ? db`AND b.stage_kind = ${status}` : db``;
-    const [r] = await db`
+  const searchFilter = q ? db`AND b.name ILIKE ${`%${q}%`}` : db``;
+  const houseFilter = house ? db`AND bm.house = ${house}` : db``;
+  const statusFilter = status ? db`AND b.stage_kind = ${status}` : db``;
+  const [r] = await db`
     SELECT count(DISTINCT b.id)::int AS n
     FROM bills b
     LEFT JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
     WHERE TRUE ${searchFilter} ${houseFilter} ${statusFilter}
   `;
-    return r.n as number;
-  });
+  return r.n as number;
 }
 
 /** How many bills fall in each stage bucket, for the filter row. */
 export async function countBillsByStage({ q, house }: { q?: string; house?: string } = {}): Promise<
   Partial<Record<BillStageKind, number>>
 > {
-  return cached("bills.countBillsByStage", { q, house }, TTL.list, async () => {
-    const searchFilter = q ? db`AND b.name ILIKE ${`%${q}%`}` : db``;
-    const houseFilter = house ? db`AND bm.house = ${house}` : db``;
-    const rows = await db<{ stageKind: BillStageKind | null; n: number }[]>`
+  const searchFilter = q ? db`AND b.name ILIKE ${`%${q}%`}` : db``;
+  const houseFilter = house ? db`AND bm.house = ${house}` : db``;
+  const rows = await db<{ stageKind: BillStageKind | null; n: number }[]>`
     SELECT b.stage_kind, count(DISTINCT b.id)::int AS n
     FROM bills b
     LEFT JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
     WHERE b.stage_kind IS NOT NULL ${searchFilter} ${houseFilter}
     GROUP BY b.stage_kind
   `;
-    const counts: Partial<Record<BillStageKind, number>> = {};
-    for (const row of rows) {
-      if (row.stageKind) counts[row.stageKind] = row.n;
-    }
-    return counts;
-  });
+  const counts: Partial<Record<BillStageKind, number>> = {};
+  for (const row of rows) {
+    if (row.stageKind) counts[row.stageKind] = row.n;
+  }
+  return counts;
 }
 
 export async function getBill(id: string) {
-  return cached("bills.getBill", { id }, TTL.detail, async () => {
-    const [bill] = await db<Bill[]>`
+  const [bill] = await db<Bill[]>`
     SELECT b.*, m.id AS sponsor_id
     FROM bills b
     LEFT JOIN members m ON m.id = b.sponsor_id
     WHERE b.id = ${id}
   `;
-    return bill ?? null;
-  });
+  return bill ?? null;
 }
 
 export async function getBillJourney(billId: string) {
@@ -160,8 +151,9 @@ export async function getBillJourney(billId: string) {
     // The subquery pre-aggregates bill_mention_speakers by effective name before
     // json_agg to avoid inflated speaker counts. Without it, a member with multiple
     // speaker rows (name variants) appears multiple times in the speakers list.
-    // string_agg concatenates all contribution text across variants; max() picks the
-    // best available summary where one exists.
+    // max() picks the best available summary where one exists. The speakers'
+    // contribution text is not selected: the page never shows it, and it made
+    // a busy bill's journey hundreds of kilobytes.
     return db<BillJourneyItem[]>`
     SELECT bm.id, bm.date, bm.house, bm.stage, bm.speech_count,
            bm.section_title, bm.summary AS node_summary, bm.summary_model AS node_summary_model,
@@ -174,7 +166,6 @@ export async function getBillJourney(billId: string) {
                'photo',    spk.photo,
                'party',    spk.party,
                'speeches', spk.speeches,
-               'text',     spk.text,
                'summary',  spk.summary,
                'summaryModel', spk.summary_model
              )
@@ -197,7 +188,6 @@ export async function getBillJourney(billId: string) {
              m.photo_url                            AS photo,
              m.party,
              sum(bms.speech_count)::int             AS speeches,
-             string_agg(bms.contributions_text, E'\n\n') AS text,
              max(bms.summary)                       AS summary,
              max(bms.summary_model)                 AS summary_model
       FROM bill_mention_speakers bms
