@@ -1,5 +1,6 @@
 import { TTL, cached } from "~/lib/cache.server";
 import { db } from "~/lib/db.server";
+import { listMembers } from "~/lib/queries/members.server";
 
 export async function getHomeStats() {
   return cached("home.getHomeStats", null, TTL.list, async () => {
@@ -18,23 +19,16 @@ export async function getHomeStats() {
   });
 }
 
+/** The home page's "Most active" list: the top of the members page sorted by
+ *  Most active, so the two always agree. That query leaves out chair turns
+ *  (a member presiding as Temporary Speaker or chair of the Committee of the
+ *  Whole), the Speaker, and members no longer serving. */
 export async function getTopMembersByHouse(house: string, limit = 8) {
-  return cached("home.getTopMembersByHouse", { house, limit }, TTL.list, async () => {
-    return db`
-    SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency,
-           coalesce(sum(ss.speech_count), 0)::int AS speeches
-    FROM members m
-    LEFT JOIN speakers sp ON sp.member_id = m.id
-    LEFT JOIN sitting_speakers ss ON ss.speaker_id = sp.id AND ss.active
-    WHERE m.house = ${house}
-      AND m.parliament = '13th-parliament'
-      AND coalesce(m.role, '') NOT ILIKE '%speaker%'
-      AND coalesce(m.constituency, '') NOT ILIKE '%speaker%'
-    GROUP BY m.id
-    ORDER BY speeches DESC
-    LIMIT ${limit}
-  `;
-  });
+  const rows = await listMembers({ house, sort: "most-active", limit });
+  return rows.slice(0, limit).map((m: Record<string, unknown>) => ({
+    ...m,
+    speeches: m.totalSpeeches as number,
+  }));
 }
 
 /** Bills by their latest debate, newest first, with that debate's date and House. */
