@@ -149,7 +149,8 @@ export async function listMembers({
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
            m.role, m.speeches_total, m.bills_total, m.standing_end,
            coalesce(sum(ss.speech_count), 0)::int                     AS total_speeches,
-           (SELECT count(*) FROM bills b WHERE b.sponsor_id = m.id)::int AS bills_sponsored
+           (SELECT count(*) FROM bills b WHERE b.sponsor_id = m.id
+              AND EXISTS (SELECT 1 FROM bill_mentions dbm WHERE dbm.bill_id = b.id AND dbm.active))::int AS bills_sponsored
     FROM members m
     LEFT JOIN speakers sp ON sp.member_id = m.id AND sp.name !~* ${CHAIR_TURN.source}
     LEFT JOIN sitting_speakers ss ON ss.speaker_id = sp.id AND ss.active
@@ -271,7 +272,7 @@ export async function getMemberSponsoredBills(memberId: string) {
            min(bm.date) AS first_seen,
            max(bm.date) AS last_seen
     FROM bills b
-    LEFT JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
+    JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
     WHERE b.sponsor_id = ${memberId}
     GROUP BY b.id
     ORDER BY max(bm.date) DESC NULLS LAST, b.name
@@ -389,7 +390,8 @@ export async function getMemberActivity(limit = 10): Promise<MemberActivity> {
       db<ActivityMember[]>`
       SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
              coalesce(sum(ss.speech_count), 0)::int AS speeches,
-             (SELECT count(*) FROM bills b WHERE b.sponsor_id = m.id)::int AS bills
+             (SELECT count(*) FROM bills b WHERE b.sponsor_id = m.id
+                AND EXISTS (SELECT 1 FROM bill_mentions dbm WHERE dbm.bill_id = b.id AND dbm.active))::int AS bills
       FROM members m
       LEFT JOIN speakers sp ON sp.member_id = m.id AND sp.name !~* ${CHAIR_TURN.source}
       LEFT JOIN sitting_speakers ss ON ss.speaker_id = sp.id AND ss.active
