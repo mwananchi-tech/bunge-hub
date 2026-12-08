@@ -84,7 +84,7 @@ export async function listSittings({
  *  whole transcript (~150 kB), most visits are to recent sittings, and the
  *  free Redis plan's bandwidth would otherwise go on one-off reads of old
  *  ones. Their pages are still held by the edge cache. */
-const SITTING_CACHE_DAYS = 90;
+const SITTING_CACHE_DAYS = 30;
 
 function isRecentSitting(sitting: { date?: Date | string | null } | null) {
   if (!sitting?.date) return false;
