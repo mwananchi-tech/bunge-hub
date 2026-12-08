@@ -17,8 +17,8 @@ import {
   getMemberById,
   getMemberSponsoredBills,
   getMemberStats,
-  getMemberTopicCount,
   getMemberTopTopics,
+  getMemberTopicCount,
   getMemberTopics,
   resolveLegacyMemberSlug,
 } from "~/lib/queries/members.server";
@@ -285,7 +285,10 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
 
         <div className="mt-6 space-y-3">
           {topicCount > 0 && (
-            <ListToggle label={`See all ${plural(topicCount, "topic", "topics")}`} open={tab === "topics"}>
+            <ListToggle
+              label={`See all ${plural(topicCount, "topic", "topics")}`}
+              open={tab === "topics"}
+            >
               <div className="divide-y divide-border">
                 {topics.map((t: any) => (
                   <Row
@@ -306,7 +309,10 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
           )}
 
           {billCount > 0 && (
-            <ListToggle label={`See ${plural(billCount, "bill", "bills")} debated`} open={tab === "bills"}>
+            <ListToggle
+              label={`See ${plural(billCount, "bill", "bills")} debated`}
+              open={tab === "bills"}
+            >
               <div className="divide-y divide-border">
                 {bills.map((b: any) => (
                   <Row
@@ -396,9 +402,7 @@ function Row({
         <Link to={to} className="text-sm font-medium text-accent hover:underline">
           {title}
         </Link>
-        {parts.length > 0 && (
-          <div className="text-xs mt-1 text-muted">{parts.join(" · ")}</div>
-        )}
+        {parts.length > 0 && <div className="text-xs mt-1 text-muted">{parts.join(" · ")}</div>}
       </div>
       <div className="shrink-0 text-right">
         <div className="text-sm font-semibold">{count}</div>
