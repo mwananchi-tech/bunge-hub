@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect } from "react";
 
-import { useScrollLock } from "~/lib/scroll-lock";
+import { useScrollLock } from "~/lib/hooks/use-scroll-lock";
 
 /**
  * A pop-up for one long list, like the Filters sheet: a bottom sheet on phones and

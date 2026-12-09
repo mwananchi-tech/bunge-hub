@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
+import { useScrollLock } from "~/lib/hooks/use-scroll-lock";
 import type { SearchResult } from "~/lib/queries/search.server";
-import { useScrollLock } from "~/lib/scroll-lock";
 import { snippetParts } from "~/lib/search-snippet";
 
 type ResultType = SearchResult["type"];

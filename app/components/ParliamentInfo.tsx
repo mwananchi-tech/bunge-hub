@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { useScrollLock } from "~/lib/scroll-lock";
+import { useScrollLock } from "~/lib/hooks/use-scroll-lock";
 
 /**
  * An "i" button that sits next to a page title and opens a short, plain-language

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { setStoredTheme, useResolvedTheme } from "~/lib/theme";
+import { useResolvedTheme } from "~/lib/hooks/use-resolved-theme";
+import { setStoredTheme } from "~/lib/theme";
 
 export function ThemeToggle() {
   const [mounted, setMounted] = useState(false);
