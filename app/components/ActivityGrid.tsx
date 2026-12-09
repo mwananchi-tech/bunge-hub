@@ -48,7 +48,7 @@ function describe(title: string, t: Totals) {
   const parts = [
     t.speeches > 0 && plural(t.speeches, "speech", "speeches"),
     t.billsDebated > 0 && plural(t.billsDebated, "bill debated", "bills debated"),
-    t.billsSponsored > 0 && plural(t.billsSponsored, "bill sponsored", "bills sponsored"),
+    t.billsSponsored > 0 && plural(t.billsSponsored, "bill moved", "bills moved"),
   ].filter(Boolean) as string[];
   return [`${title}: ${plural(n, "activity", "activities")}`, ...parts.map((p) => `· ${p}`)];
 }
@@ -198,7 +198,7 @@ export function ActivityGrid({ days, today }: { days: MemberActivityDay[]; today
               {" · "}
               {plural(sum.speeches, "speech", "speeches")}
               {sum.billsSponsored > 0 &&
-                ` · ${plural(sum.billsSponsored, "bill sponsored", "bills sponsored")}`}
+                ` · ${plural(sum.billsSponsored, "bill moved", "bills moved")}`}
             </span>
           </>
         ) : (
@@ -263,7 +263,7 @@ export function ActivityGrid({ days, today }: { days: MemberActivityDay[]; today
         {view === "all"
           ? "One square per week, one row per year."
           : "One square per day, Monday to Friday. Parliament usually sits Tuesday to Thursday."}{" "}
-        Activity counts every speech, every bill they spoke on, and every bill they sponsored.
+        Activity counts every speech, every bill they spoke on, and every bill they moved.
       </p>
     </div>
   );

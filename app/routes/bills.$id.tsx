@@ -18,6 +18,7 @@ import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
 import { NewsCoverage } from "~/components/NewsCoverage";
 import { Breadcrumb } from "~/components/ui/Breadcrumb";
+import { InfoTooltip } from "~/components/ui/InfoTooltip";
 import { MarkdownContent } from "~/components/ui/MarkdownContent";
 import { breadcrumbTrail } from "~/lib/breadcrumb-trail.server";
 import { useResolvedTheme } from "~/lib/hooks/use-resolved-theme";
@@ -215,14 +216,18 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
           {bill.year && <span>{bill.year}</span>}
           {bill.sponsor && (
             <span>
-              Moved by:{" "}
+              Moved by{" "}
               {bill.sponsorId ? (
                 <Link to={`/members/${bill.sponsorId}`} className="hover:underline text-accent">
                   {bill.sponsor}
                 </Link>
               ) : (
                 <span className="text-text">{bill.sponsor}</span>
-              )}
+              )}{" "}
+              <InfoTooltip
+                width="w-64"
+                text="The member who moved the bill in the House: stood up to introduce it for debate. Government bills are usually moved by the Leader of the Majority, so this is not always who wrote or proposed the bill."
+              />
             </span>
           )}
           {bill.documentUrl && (

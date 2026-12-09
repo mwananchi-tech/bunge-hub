@@ -1,6 +1,6 @@
 /**
  * "Member activity" on the Members page: the top 10 MPs or Senators by
- * speeches (most or least) or by bills sponsored. One button picks the
+ * speeches (most or least) or by bills moved. One button picks the
  * ranking, underline tabs pick the House, like "Most active" on the home page.
  */
 import { useEffect, useRef, useState } from "react";
@@ -28,8 +28,8 @@ const KINDS: { id: ActivityKind; label: string; note: string }[] = [
   },
   {
     id: "most-bills",
-    label: "Bills sponsored",
-    note: "top 10 by bills sponsored",
+    label: "Bills moved",
+    note: "top 10 by bills moved",
   },
 ];
 
@@ -112,7 +112,7 @@ export function MemberActivity({ activity }: { activity: Activity }) {
 
       {tooFewBills ? (
         <p className="mt-4 rounded-lg border border-dashed border-border p-4 text-[13px] leading-normal text-muted">
-          Only {activity.withBills[house]} {houseLabel} have a sponsored bill in our data so far, so
+          Only {activity.withBills[house]} {houseLabel} have moved a bill in our data so far, so
           there’s no top 10 yet.
         </p>
       ) : (
@@ -126,7 +126,7 @@ export function MemberActivity({ activity }: { activity: Activity }) {
               const value = kind === "most-bills" ? m.bills : m.speeches;
               const unit =
                 kind === "most-bills"
-                  ? `bill${value === 1 ? "" : "s"} sponsored`
+                  ? `bill${value === 1 ? "" : "s"} moved`
                   : `speech${value === 1 ? "" : "es"}`;
               return (
                 <li

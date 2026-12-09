@@ -42,7 +42,7 @@ const LIST_ORDERS: { id: MemberSort; label: string; note: string }[] = [
   { id: "name", label: "A to Z", note: "A to Z" },
   { id: "most-active", label: "Most active", note: "most speeches first" },
   { id: "least-active", label: "Least active", note: "fewest speeches first" },
-  { id: "most-sponsored", label: "Bills sponsored", note: "most bills sponsored first" },
+  { id: "most-sponsored", label: "Bills moved", note: "most bills moved first" },
 ];
 
 /** Any of these in the URL means the visitor is searching, filtering or
