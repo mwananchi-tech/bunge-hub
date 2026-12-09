@@ -1,7 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 
 import { useScrollLock } from "~/lib/hooks/use-scroll-lock";
+import {
+  type PaletteSnapshot,
+  forgetPaletteSnapshot,
+  savePaletteSnapshot,
+} from "~/lib/palette-history";
 import type { SearchResult } from "~/lib/queries/search.server";
 import { snippetParts } from "~/lib/search-snippet";
 
@@ -23,27 +28,50 @@ const ALL_PREVIEW = 3;
 interface Props {
   open: boolean;
   onClose: () => void;
+  /** Reopen as it was when a result was picked (going back to that page). */
+  restore?: PaletteSnapshot | null;
 }
 
-export function CommandPalette({ open, onClose }: Props) {
+export function CommandPalette({ open, onClose, restore }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
   const [tab, setTab] = useState<Tab>("all");
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  // The query the shown results belong to, so a restored search isn't fetched again.
+  const fetchedFor = useRef("");
+  // The results list's scroll position to put back once a restored list renders.
+  const pendingScroll = useRef<number | null>(null);
   const navigate = useNavigate();
+  const location = useLocation();
 
-  // Focus input when opened
+  // Opened fresh, or restored as it was when a result was picked; then focus the input
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    if (restore) {
+      setQuery(restore.query);
+      setResults(restore.results);
+      setActiveIdx(restore.activeIdx);
+      setTab(restore.tab);
+      fetchedFor.current = restore.query;
+      pendingScroll.current = restore.scrollTop;
+    } else {
       setQuery("");
       setResults([]);
       setActiveIdx(0);
       setTab("all");
-      setTimeout(() => inputRef.current?.focus(), 50);
+      fetchedFor.current = "";
     }
-  }, [open]);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  }, [open, restore]);
+
+  useLayoutEffect(() => {
+    if (pendingScroll.current === null || !listRef.current) return;
+    listRef.current.scrollTop = pendingScroll.current;
+    pendingScroll.current = null;
+  });
 
   useScrollLock(open);
 
@@ -51,30 +79,44 @@ export function CommandPalette({ open, onClose }: Props) {
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") dismiss();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+  });
 
   // Debounced search
   useEffect(() => {
     if (query.length < 2) {
       setResults([]);
+      fetchedFor.current = "";
       return;
     }
+    if (query === fetchedFor.current) return;
+    // A newer query (or a reopened palette) cancels this one, so a slow answer
+    // for an old query can't replace the results on screen.
+    const controller = new AbortController();
     const t = setTimeout(async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/search?q=${encodeURIComponent(query)}`);
+        const res = await fetch(`/search?q=${encodeURIComponent(query)}`, {
+          signal: controller.signal,
+        });
         const data = await res.json();
         setResults(data.results ?? []);
         setActiveIdx(0);
+        fetchedFor.current = query;
+      } catch (error) {
+        if (!controller.signal.aborted) throw error;
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, 250);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      controller.abort();
+      setLoading(false);
+    };
   }, [query]);
 
   const byType = Object.fromEntries(
@@ -94,6 +136,26 @@ export function CommandPalette({ open, onClose }: Props) {
     .filter((g) => g.items.length > 0);
   const flat = groups.flatMap((g) => g.items);
 
+  /** Go to a result. The palette is saved first, against the page it was opened
+   *  on, so going back to that page reopens it here. */
+  function choose(item: SearchResult) {
+    savePaletteSnapshot(location.key, {
+      query,
+      results,
+      tab,
+      activeIdx: flat.indexOf(item),
+      scrollTop: listRef.current?.scrollTop ?? 0,
+    });
+    navigate(item.urlPath);
+    onClose();
+  }
+
+  /** Closed without picking anything: the search is done with. */
+  function dismiss() {
+    forgetPaletteSnapshot(location.key);
+    onClose();
+  }
+
   function chooseTab(next: Tab) {
     setTab(next);
     setActiveIdx(0);
@@ -110,8 +172,7 @@ export function CommandPalette({ open, onClose }: Props) {
       setActiveIdx((i) => Math.max(i - 1, 0));
     }
     if (e.key === "Enter" && flat[activeIdx]) {
-      navigate(flat[activeIdx].urlPath);
-      onClose();
+      choose(flat[activeIdx]);
     }
   }
 
@@ -127,7 +188,7 @@ export function CommandPalette({ open, onClose }: Props) {
       className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4"
       style={{ backgroundColor: "rgba(0,0,0,0.4)", backdropFilter: "blur(4px)" }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) dismiss();
       }}
     >
       <div
@@ -208,7 +269,7 @@ export function CommandPalette({ open, onClose }: Props) {
 
         {/* Results */}
         {results.length > 0 && (
-          <div className="max-h-96 overflow-y-auto overscroll-contain py-2">
+          <div ref={listRef} className="max-h-96 overflow-y-auto overscroll-contain py-2">
             {groups.map(({ type, items }) => (
               <div key={type}>
                 {tab === "all" && (
@@ -229,10 +290,7 @@ export function CommandPalette({ open, onClose }: Props) {
                         backgroundColor: idx === activeIdx ? "var(--color-surface)" : "transparent",
                       }}
                       onMouseEnter={() => setActiveIdx(idx)}
-                      onClick={() => {
-                        navigate(item.urlPath);
-                        onClose();
-                      }}
+                      onClick={() => choose(item)}
                     >
                       <span className="flex-1 min-w-0">
                         <span className="block truncate text-sm">{item.title}</span>
