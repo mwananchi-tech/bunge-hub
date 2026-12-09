@@ -55,4 +55,4 @@ If the Hansard names you and you want something here corrected or removed, email
 
 ## Open source
 
-Bunge Hub is free and open source under the [GPL-3.0 licence](https://github.com/mwananchi-tech/bunge-hub/blob/main/LICENSE). Anyone can use the code, suggest changes, or report problems.
+Bunge Hub is free and open source under the [AGPL-3.0 licence](https://github.com/mwananchi-tech/bunge-hub/blob/main/LICENSE). Anyone can use the code, suggest changes, or report problems. If you run a changed version as a website, the licence asks you to publish your changes too.
