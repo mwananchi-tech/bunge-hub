@@ -15,8 +15,8 @@
     "sync-types:from-source": "make sync-types-from-source"
   },
   "dependencies": {
-    "@react-router/node": "7.15.0",
-    "@react-router/serve": "7.15.0",
+    "@react-router/node": "7.18.7",
+    "@react-router/serve": "7.18.7",
     "@upstash/redis": "^1.41.1",
     "@xyflow/react": "^12.11.0",
     "isbot": "^5.1.36",
@@ -25,12 +25,12 @@
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-markdown": "^10.1.0",
-    "react-router": "7.15.0",
+    "react-router": "7.18.7",
     "recharts": "^3.8.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
-    "@react-router/dev": "7.15.0",
+    "@react-router/dev": "7.18.7",
     "@tailwindcss/vite": "^4.3.1",
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",
     "@types/node": "^22",

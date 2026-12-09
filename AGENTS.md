@@ -37,6 +37,8 @@ app/
 
 CI (`.github/workflows/ci.yml`) runs lint, format, and build on PRs into main. Vercel deploys every branch as a preview and main as production.
 
+`.github/workflows/security.yml` checks every PR for security problems: dependency review (fails if the PR adds a package with a high or critical advisory), `npm audit --omit=dev --audit-level=high` (fails if any runtime dependency has one, old or new), and CodeQL on our own code. It also runs on main and every Monday, opening an issue when runtime dependencies fail. When it fails on a dependency, run `npm audit fix`; a pinned package such as `react-router` needs its version in `package.json` raised by hand.
+
 `.github/workflows/readme-setup.yml` runs the README's local setup steps 1 and 2 verbatim (`scripts/check-readme-setup.sh` reads them out of `README.md`): start PostgreSQL, `cargo install` msingi, ingest two weeks of sittings, then assert the database has sittings and members. It scrapes mzalendo.com, so it never runs on PRs: only on the 8th and 22nd of each month at 06:00 UTC (opening an issue on failure) and by manual dispatch. Run it by hand (`gh workflow run readme-setup.yml`) after changing those steps. When you change those setup steps, keep them runnable on Linux and keep this check passing; `scripts/check-readme-setup.sh --print` shows what it will run.
 
 ## The stack and its rules
