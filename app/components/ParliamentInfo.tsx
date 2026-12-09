@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { useScrollLock } from "~/lib/scroll-lock";
+
 /**
  * An "i" button that sits next to a page title and opens a short, plain-language
  * explainer about Parliament. The pop-up uses the same frame as the search pop-up
@@ -433,6 +435,8 @@ export function ParliamentInfo({ topic }: { topic: InfoTopic }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const { eyebrow, title, body } = CONTENT[topic];
+
+  useScrollLock(open);
 
   // Esc closes; focus moves into the pop-up on open and back to the button on close.
   useEffect(() => {

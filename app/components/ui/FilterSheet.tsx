@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "~/components/ui/Button";
+import { useScrollLock } from "~/lib/scroll-lock";
 
 /**
  * Filters for a list page, Airbnb style: one Filters button opens a sheet
@@ -131,19 +132,16 @@ export function FilterSheet({
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
-  // Escape closes; the page behind does not scroll while the sheet is open
+  useScrollLock(open);
+
+  // Escape closes
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = overflow;
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
   if (!open) return null;

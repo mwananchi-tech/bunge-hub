@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import type { SearchResult } from "~/lib/queries/search.server";
+import { useScrollLock } from "~/lib/scroll-lock";
 import { snippetParts } from "~/lib/search-snippet";
 
 type ResultType = SearchResult["type"];
@@ -44,20 +45,7 @@ export function CommandPalette({ open, onClose }: Props) {
     }
   }, [open]);
 
-  // Lock the page behind the palette so scrolling the results (or the backdrop)
-  // never moves it. Padding stands in for the scrollbar so the layout does not jump.
-  useEffect(() => {
-    if (!open) return;
-    const root = document.documentElement;
-    const { overflow, paddingRight } = root.style;
-    const scrollbar = window.innerWidth - root.clientWidth;
-    root.style.overflow = "hidden";
-    if (scrollbar > 0) root.style.paddingRight = `${scrollbar}px`;
-    return () => {
-      root.style.overflow = overflow;
-      root.style.paddingRight = paddingRight;
-    };
-  }, [open]);
+  useScrollLock(open);
 
   // Close on Escape
   useEffect(() => {

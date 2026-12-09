@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect } from "react";
 
+import { useScrollLock } from "~/lib/scroll-lock";
+
 /**
  * A pop-up for one long list, like the Filters sheet: a bottom sheet on phones and
  * a centred window on web. The header holds the title, search and chips; the body
@@ -20,18 +22,15 @@ export function ListSheet({
   footer?: ReactNode;
   children: ReactNode;
 }) {
-  // Escape closes; the page behind does not scroll while the sheet is open
+  useScrollLock(true);
+
+  // Escape closes
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = overflow;
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
   return (
