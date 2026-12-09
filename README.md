@@ -121,7 +121,11 @@ docker run -p 3000:3000 -e DATABASE_URL=postgres://... bunge-hub
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [AI policy](AI_POLICY.md) first. The project is licensed under the GPL-3.0.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [AI policy](AI_POLICY.md) first.
 
 - [Open an issue](https://github.com/mwananchi-tech/bunge-hub/issues/new/choose)
 - [View open issues](https://github.com/mwananchi-tech/bunge-hub/issues)
+
+## License
+
+Copyright (C) 2026 Mwananchi Tech. Bunge Hub is free software, licensed under the GNU General Public License, version 3 or (at your option) any later version. See [LICENSE](LICENSE).
