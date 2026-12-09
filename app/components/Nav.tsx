@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigationType } from "react-router";
 
 import { useShortcutLabel } from "~/lib/hooks/use-shortcut-label";
+import { type PaletteSnapshot, readPaletteSnapshot } from "~/lib/palette-history";
 
 import { CommandPalette } from "./CommandPalette";
 import { ThemeToggle } from "./ThemeToggle";
@@ -24,6 +25,9 @@ export function openSearch() {
 export function Nav() {
   const location = useLocation();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [restore, setRestore] = useState<PaletteSnapshot | null>(null);
+  const navigationType = useNavigationType();
+  const firstLocation = useRef(true);
   const shortcutLabel = useShortcutLabel();
   // The home page has its own search bar in the page, so the header hides its
   // search button there. The members page search box filters members only, so
@@ -34,11 +38,15 @@ export function Nav() {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
+        setRestore(null);
         setSearchOpen(true);
       }
     };
     // Other parts of the page (like the home page search box) can open search too
-    const open = () => setSearchOpen(true);
+    const open = () => {
+      setRestore(null);
+      setSearchOpen(true);
+    };
     window.addEventListener("keydown", handler);
     window.addEventListener(OPEN_SEARCH_EVENT, open);
     return () => {
@@ -46,6 +54,18 @@ export function Nav() {
       window.removeEventListener(OPEN_SEARCH_EVENT, open);
     };
   }, []);
+
+  // Back (or forward) to a page a search result was picked from: reopen the
+  // palette as it was. Not on the first page load, so a reload doesn't reopen it.
+  useEffect(() => {
+    if (firstLocation.current) {
+      firstLocation.current = false;
+      return;
+    }
+    const snapshot = navigationType === "POP" ? readPaletteSnapshot(location.key) : null;
+    setRestore(snapshot);
+    setSearchOpen(snapshot !== null);
+  }, [location.key, navigationType]);
 
   return (
     <>
@@ -135,7 +155,7 @@ export function Nav() {
         </div>
       </header>
 
-      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <CommandPalette open={searchOpen} restore={restore} onClose={() => setSearchOpen(false)} />
     </>
   );
 }
