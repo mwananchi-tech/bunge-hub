@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import { BillStageBadge } from "~/components/BillStageBadge";
+import { HouseFilter } from "~/components/HouseFilter";
 import { ParliamentInfo } from "~/components/ParliamentInfo";
 import { ButtonLink } from "~/components/ui/Button";
 import { Pagination } from "~/components/ui/Pagination";
@@ -10,6 +11,7 @@ import {
   type BillStageKind,
   isBillStageKind,
 } from "~/lib/bill-stage";
+import { type House, parseHouse } from "~/lib/house";
 import { fromParam } from "~/lib/navigation";
 import {
   type BillSort,
@@ -38,12 +40,15 @@ export async function loader({ request }: Route.LoaderArgs) {
   const sort = (url.searchParams.get("sort") ?? "recent") as BillSort;
   const statusParam = url.searchParams.get("status");
   const status = isBillStageKind(statusParam) ? statusParam : undefined;
+  // A bill counts in a House when it was debated there, so one debated in both
+  // shows under each. Counts and stage chips follow the House too.
+  const house = parseHouse(url.searchParams.get("house"));
   const page = Number(url.searchParams.get("page") ?? 1);
   const [rows, total, allTotal, stageCounts] = await Promise.all([
-    listBills({ q, sort, status, page, limit: LIMIT }),
-    countBills({ q, status }),
-    status ? countBills({ q }) : Promise.resolve(0),
-    countBillsByStage({ q }),
+    listBills({ q, sort, house, status, page, limit: LIMIT }),
+    countBills({ q, house, status }),
+    status ? countBills({ q, house }) : Promise.resolve(0),
+    countBillsByStage({ q, house }),
   ]);
   const hasMore = rows.length > LIMIT;
   const totalPages = Math.ceil(total / LIMIT);
@@ -51,6 +56,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     bills: rows.slice(0, LIMIT),
     q,
     sort,
+    house,
     status,
     page,
     hasMore,
@@ -88,13 +94,26 @@ export default function BillsIndex({ loaderData }: Route.ComponentProps) {
     stageCounts,
     q,
     sort,
+    house,
   } = loaderData;
 
   const statusHref = (next: BillStageKind | null) => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (sort && sort !== "recent") params.set("sort", sort);
+    if (house) params.set("house", house);
     if (next) params.set("status", next);
+    const query = params.toString();
+    return query ? `/bills?${query}` : "/bills";
+  };
+
+  // A new House keeps the search and sort but starts over on stage and page:
+  // the stage may have no bills in that House, and its chip would be gone.
+  const houseHref = (next: House | undefined) => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (sort && sort !== "recent") params.set("sort", sort);
+    if (next) params.set("house", next);
     const query = params.toString();
     return query ? `/bills?${query}` : "/bills";
   };
@@ -109,11 +128,13 @@ export default function BillsIndex({ loaderData }: Route.ComponentProps) {
           <ParliamentInfo topic="bills" />
         </div>
         <p className="text-sm text-muted">
-          Legislative tracker · 13th Parliament ·{" "}
+          Legislative tracker · 13th Parliament · {house && `${house} · `}
           <span className="tabular-nums">{total.toLocaleString()}</span>{" "}
           {status ? BILL_STAGE_LABELS[status].toLowerCase() : "bills"}
         </p>
       </div>
+
+      <HouseFilter house={house} hrefFor={houseHref} className="mb-4" />
 
       <div
         className="mb-6 flex flex-wrap gap-2"
