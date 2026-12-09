@@ -1,0 +1,92 @@
+name: Security
+
+# Checks every PR into main for security problems, three ways:
+# - dependency-review: fails if the PR adds or upgrades to a package with a
+#   known high or critical advisory (only what the PR changes).
+# - npm-audit: fails if any runtime dependency, new or old, has a high or
+#   critical advisory. Dev tooling is listed in the log but does not fail the run.
+# - codeql: static analysis of our own TypeScript (XSS, injection, open
+#   redirects...). Findings show on the PR and under Security > Code scanning.
+# It also runs on main and every Monday, so advisories published after a merge
+# are caught; the Monday run opens an issue when runtime dependencies fail.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 8 * * 1" # every Monday at 08:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+
+      # npm audit reads package-lock.json; no install needed.
+      - name: All dependencies (report only)
+        run: npm audit || true
+
+      - name: Runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Open an issue
+        if: failure() && github.event_name == 'schedule'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const title = "Security: runtime npm dependencies have high or critical advisories";
+            const { data: open } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              labels: "security",
+            });
+            if (open.some((issue) => issue.title === title)) return;
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title,
+              body: `The weekly audit found high or critical advisories in runtime dependencies, so PRs will fail the Security check until they are fixed.\n\nDetails: ${run}\n\nRun \`npm audit --omit=dev\` locally, then \`npm audit fix\` (or bump the package Dependabot points to).`,
+              labels: ["security"],
+            });
+
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+
+      - uses: github/codeql-action/analyze@v4
