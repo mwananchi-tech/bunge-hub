@@ -23,7 +23,13 @@ export type CommitteeMember = {
   speeches: number;
 };
 
-export type CommitteeReport = { id: string; title: string; uploadedMonth: Date | null };
+/** `url` is the report's PDF on parliament.go.ke, already absolute. */
+export type CommitteeReport = {
+  id: string;
+  title: string;
+  url: string;
+  uploadedMonth: Date | null;
+};
 
 /** Every committee with members, for the Committees page. */
 export async function listCommittees() {
@@ -109,7 +115,7 @@ export async function getCommitteeReports(
   return cached("committees.reports", { id, limit, q }, TTL.stable, async () => {
     const search = q ? db`AND r.title ILIKE ${"%" + q.replace(/[\\%_]/g, "\\$&") + "%"}` : db``;
     return db<CommitteeReport[]>`
-      SELECT r.id, r.title, r.uploaded_month
+      SELECT r.id, r.title, r.url, r.uploaded_month
       FROM committee_reports r
       WHERE r.committee_id = ${id} AND r.active ${search}
       ORDER BY r.uploaded_month DESC NULLS LAST, r.title

@@ -268,9 +268,11 @@ export function ReportList({ reports, empty }: { reports: ReportItem[]; empty?: 
   return (
     <ul className="divide-y divide-border">
       {reports.map((r) => (
-        <li key={r.id} className="py-3">
-          <p className="line-clamp-2 text-sm font-medium">{r.title}</p>
-          <p className="mt-0.5 text-xs text-muted">{reportMonth(r.uploadedMonth)}</p>
+        <li key={r.id}>
+          <a href={r.url} target="_blank" rel="noopener noreferrer" className="group block py-3">
+            <p className="line-clamp-2 text-sm font-medium group-hover:text-accent">{r.title}</p>
+            <p className="mt-0.5 text-xs text-muted">{reportMonth(r.uploadedMonth)} · PDF ↗</p>
+          </a>
         </li>
       ))}
     </ul>
