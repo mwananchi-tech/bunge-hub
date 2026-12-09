@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import { ParliamentInfo } from "~/components/ParliamentInfo";
+import { ButtonLink } from "~/components/ui/Button";
 import { Pagination } from "~/components/ui/Pagination";
 import { fromParam } from "~/lib/navigation";
 import { countTopics, listTopics } from "~/lib/queries/topics.server";
@@ -9,11 +10,20 @@ import type { Route } from "./+types/topics._index";
 
 const LIMIT = 40;
 
+/* Topics only come from these two Houses (joint sittings have none). Any other
+ * ?house= value counts as All, so it can't add cache keys or empty pages. */
+const HOUSES = [
+  { value: "", label: "All" },
+  { value: "National Assembly", label: "National Assembly" },
+  { value: "Senate", label: "Senate" },
+];
+
 export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const tab = (url.searchParams.get("tab") ?? "") as "qs" | "hearings" | "";
   const q = url.searchParams.get("q") ?? undefined;
-  const house = url.searchParams.get("house") ?? undefined;
+  const houseParam = url.searchParams.get("house") ?? "";
+  const house = HOUSES.some((h) => h.value && h.value === houseParam) ? houseParam : undefined;
   const sort = (url.searchParams.get("sort") ?? "recent") as "recent" | "most-speeches";
   const page = Number(url.searchParams.get("page") ?? 1);
   const [rows, total] = await Promise.all([
@@ -49,7 +59,17 @@ export function meta() {
 }
 
 export default function TopicsIndex({ loaderData }: Route.ComponentProps) {
-  const { topics, page, hasMore, totalPages, searchStr } = loaderData;
+  const { topics, house, page, hasMore, totalPages, searchStr } = loaderData;
+
+  // Keep the other filters, drop the page: a new House starts at page 1.
+  function houseUrl(value: string) {
+    const p = new URLSearchParams(searchStr);
+    p.delete("page");
+    if (value) p.set("house", value);
+    else p.delete("house");
+    const qs = p.toString();
+    return qs ? `?${qs}` : "/topics";
+  }
 
   return (
     <div className="page-frame py-12">
@@ -61,6 +81,26 @@ export default function TopicsIndex({ loaderData }: Route.ComponentProps) {
         <p className="text-sm" style={{ color: "var(--color-muted)" }}>
           Questions, statements, and hearings · 13th Parliament
         </p>
+      </div>
+
+      <div className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="w-12 text-xs font-medium uppercase tracking-widest text-muted">House</span>
+        <div className="flex flex-wrap gap-1">
+          {HOUSES.map((h) => {
+            const active = (house ?? "") === h.value;
+            return (
+              <ButtonLink
+                key={h.value}
+                to={houseUrl(h.value)}
+                variant={active ? "filled" : "outlined"}
+                aria-current={active ? "page" : undefined}
+                preventScrollReset
+              >
+                {h.label}
+              </ButtonLink>
+            );
+          })}
+        </div>
       </div>
 
       {topics.length === 0 ? (
