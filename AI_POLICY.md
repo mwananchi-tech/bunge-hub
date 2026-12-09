@@ -12,7 +12,7 @@ AI coding tools and agents are welcome here. Much of this codebase was written w
 - **Say when it matters.** If an AI tool wrote most of a change, or a non-obvious part of it, say so in the PR description so reviewers know where to look harder. Routine help (completion, refactors, styling tweaks) needs no mention.
 - **Same bar for everyone.** AI-written code meets the same standards as any other: `npm run lint`, `npm run format` and `npm run build` pass, and the rules in [AGENTS.md](AGENTS.md) hold (data access only in `app/lib/queries`, generated types never hand-edited, the design tokens and components). Generated code that nobody can explain gets rejected, however well it works.
 - **Check what it claims.** Verify package APIs, versions and React Router behaviour against the real source. Do not ship a dependency, prop or route option because a model said it exists.
-- **Licence.** Contributions are GPL-3.0. Do not submit output that reproduces code under an incompatible licence.
+- **Licence.** Contributions are AGPL-3.0. Do not submit output that reproduces code under an incompatible licence.
 
 ## Coding agents
 

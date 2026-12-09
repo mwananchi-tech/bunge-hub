@@ -128,4 +128,4 @@ Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) an
 
 ## License
 
-Copyright (C) 2026 Mwananchi Tech. Bunge Hub is free software, licensed under the GNU General Public License, version 3 or (at your option) any later version. See [LICENSE](LICENSE).
+Copyright (C) 2026 Mwananchi Tech. Bunge Hub is free software, licensed under the GNU Affero General Public License, version 3 or (at your option) any later version. See [LICENSE](LICENSE).
