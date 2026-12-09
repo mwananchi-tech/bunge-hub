@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "~/components/ui/Button";
-import { useScrollLock } from "~/lib/scroll-lock";
+import { useScrollLock } from "~/lib/hooks/use-scroll-lock";
 
 /**
  * Filters for a list page, Airbnb style: one Filters button opens a sheet

@@ -17,6 +17,7 @@ app/
   components/         App chrome and domain components (MemberAvatar, ModelBadge, Nav, SittingVideoPlayer...)
   components/ui/      Generic, data-agnostic primitives (Button, FilterSheet, InfoTooltip, MarkdownContent, Pagination, StatTile)
   lib/queries/*.server.ts   All database access, one module per domain
+  lib/hooks/          Every custom React hook, one per file (use-scroll-lock.ts exports useScrollLock)
   lib/sitting-stats.ts      Sitting analytics (contributors, chairs, topic time) from raw_json
   lib/youtube.ts      YouTube URL helpers
   types/generated/    TypeScript transcript types, generated from msingi. Never hand-edit.
@@ -88,6 +89,7 @@ A frame is a filled box that sets a group apart: `rounded` (4px), `p-4`, a fill 
 - **`Button` is the one way to render an action**: `variant="filled"` for the single primary action per group, `"outlined"` for secondary actions and external links, `"text"` for quiet inline actions. Sizes: `sm` (28px) on detail pages and dense rows, `md` (32px) on toolbars. For navigation that should look like a button use `ButtonLink`; for an external `<a>` styled as a button, `buttonClasses({ variant, size })`. Never hand-roll padding/border/hover styles for something Button already covers.
 - Pages sit in `page-frame` and a `max-w-4xl` column for reading layouts; grids (`sm:grid-cols-2`, `lg:` breakpoints) for cards and stats. Mobile-first: the home page is deliberately phone-first, one section per row; keep that bias.
 - **`ModelBadge`** marks AI-generated content with the model that produced it. Anything rendering a `generated_summary` or `summary_model` value carries one.
+- **Custom hooks live in `app/lib/hooks/`**, one hook per file, named after it in kebab case (`useScrollLock` in `use-scroll-lock.ts`). Never define a reusable hook inside a component or another lib module; if a component needs a new hook, add a file there. Every dialog calls `useScrollLock` so the page behind it cannot scroll.
 - **`MemberAvatar`** is the only avatar renderer: it takes `name` and optional `src` and falls back to a serif initial; never write your own fallback.
 - The **CommandPalette** (`Ctrl/Cmd+K`) is the only overlay pattern in the codebase; if a new overlay is genuinely needed, follow its backdrop/escape/focus conventions. There is no drawer pattern.
 - **The sitting video layer**: `SittingVideoPlayer` owns the YouTube IFrame API (seek, playhead poll, `?t=` deep links). Timestamp chips on section headers come from `sitting_section_timestamps` (filled by msingi); a section without a timestamp shows no chip, never a wrong jump. `NoVideoThumbnail` is the placeholder when a sitting has no stream.

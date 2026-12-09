@@ -20,6 +20,7 @@ import { NewsCoverage } from "~/components/NewsCoverage";
 import { Breadcrumb } from "~/components/ui/Breadcrumb";
 import { MarkdownContent } from "~/components/ui/MarkdownContent";
 import { breadcrumbTrail } from "~/lib/breadcrumb-trail.server";
+import { useResolvedTheme } from "~/lib/hooks/use-resolved-theme";
 import { getFromParam } from "~/lib/navigation";
 import {
   type BillJourneyItem,
@@ -29,7 +30,6 @@ import {
 } from "~/lib/queries/bills.server";
 import { getBillNews } from "~/lib/queries/news.server";
 import { resolveSourceUrl, sourceHost } from "~/lib/source-urls";
-import { useResolvedTheme } from "~/lib/theme";
 
 import type { Route } from "./+types/bills.$id";
 

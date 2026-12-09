@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 
+import { useShortcutLabel } from "~/lib/hooks/use-shortcut-label";
+
 import { CommandPalette } from "./CommandPalette";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -17,18 +19,6 @@ export const OPEN_SEARCH_EVENT = "bungehub:open-search";
 
 export function openSearch() {
   window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
-}
-
-/** "⌘K" on Apple devices, "Ctrl+K" elsewhere. Starts as "⌘K" on the server and
- *  corrects itself after hydration. */
-export function useShortcutLabel() {
-  const [label, setLabel] = useState("⌘K");
-  useEffect(() => {
-    const isMac =
-      /Mac|iPhone|iPad|iPod/.test(navigator.platform) || navigator.userAgent.includes("Mac");
-    setLabel(isMac ? "⌘K" : "Ctrl+K");
-  }, []);
-  return label;
 }
 
 export function Nav() {

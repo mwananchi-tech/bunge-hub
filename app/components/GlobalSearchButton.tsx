@@ -1,4 +1,5 @@
-import { openSearch, useShortcutLabel } from "~/components/Nav";
+import { openSearch } from "~/components/Nav";
+import { useShortcutLabel } from "~/lib/hooks/use-shortcut-label";
 
 /**
  * The site-wide search entry point, opening the command palette. It sits in
