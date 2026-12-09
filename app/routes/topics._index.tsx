@@ -1,7 +1,9 @@
 import { Link } from "react-router";
 
+import { HouseFilter } from "~/components/HouseFilter";
 import { ParliamentInfo } from "~/components/ParliamentInfo";
 import { Pagination } from "~/components/ui/Pagination";
+import { type House, parseHouse } from "~/lib/house";
 import { fromParam } from "~/lib/navigation";
 import { countTopics, listTopics } from "~/lib/queries/topics.server";
 
@@ -13,7 +15,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const tab = (url.searchParams.get("tab") ?? "") as "qs" | "hearings" | "";
   const q = url.searchParams.get("q") ?? undefined;
-  const house = url.searchParams.get("house") ?? undefined;
+  const house = parseHouse(url.searchParams.get("house"));
   const sort = (url.searchParams.get("sort") ?? "recent") as "recent" | "most-speeches";
   const page = Number(url.searchParams.get("page") ?? 1);
   const [rows, total] = await Promise.all([
@@ -49,7 +51,17 @@ export function meta() {
 }
 
 export default function TopicsIndex({ loaderData }: Route.ComponentProps) {
-  const { topics, page, hasMore, totalPages, searchStr } = loaderData;
+  const { topics, house, page, hasMore, totalPages, searchStr } = loaderData;
+
+  // Keep the other filters, drop the page: a new House starts at page 1.
+  function houseUrl(value: House | undefined) {
+    const p = new URLSearchParams(searchStr);
+    p.delete("page");
+    if (value) p.set("house", value);
+    else p.delete("house");
+    const qs = p.toString();
+    return qs ? `?${qs}` : "/topics";
+  }
 
   return (
     <div className="page-frame py-12">
@@ -62,6 +74,8 @@ export default function TopicsIndex({ loaderData }: Route.ComponentProps) {
           Questions, statements, and hearings · 13th Parliament
         </p>
       </div>
+
+      <HouseFilter house={house} hrefFor={houseUrl} className="mb-8" />
 
       {topics.length === 0 ? (
         <p style={{ color: "var(--color-muted)" }}>No topics found.</p>
