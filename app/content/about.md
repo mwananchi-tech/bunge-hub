@@ -6,7 +6,7 @@ Bunge Hub makes it easy to see what happens in Kenya's Parliament. It takes the 
 
 With Bunge Hub you can:
 
-- **Look up your MP or Senator** and read what they said, which bills they sponsored, and how often they speak.
+- **Look up your MP or Senator** and read what they said, which bills they moved, and how often they speak.
 - **Find who represents your county** on the map.
 - **Follow a bill** and see where it stands: still being debated, passed, signed into law, or dropped.
 - **Watch a sitting** when Parliament has a recording, and jump straight to the part you care about.

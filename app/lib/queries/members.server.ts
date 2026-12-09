@@ -313,6 +313,10 @@ export async function getMemberTopicSections(memberId: string) {
   });
 }
 
+/** Bills the member moved. `bills.sponsor` is whoever said "I beg to move" in the
+ *  debate (msingi's bill extraction), so it is the mover, not the sponsor: the
+ *  Leader of the Majority moves most government bills. The UI says "moved"; the
+ *  `sponsor`/`sponsored` names stay in code and URLs (?list=sponsored) so links keep working. */
 export async function getMemberSponsoredBills(memberId: string) {
   return db`
     SELECT b.id, b.name, b.bill_number, b.year,
@@ -408,9 +412,9 @@ export type MemberActivity = {
   /** All members of the 13th Parliament per House, as on the home page. */
   counts: { mps: number; senators: number };
   /** Top 10 per House and ranking. Bills only lists members with at least
-   *  one sponsored bill, so a House with few bills in the data shows fewer. */
+   *  one bill moved, so a House with few bills in the data shows fewer. */
   top: Record<"mps" | "senators", Record<ActivityKind, ActivityMember[]>>;
-  /** How many serving members per House have sponsored a bill. */
+  /** How many serving members per House have moved a bill. */
   withBills: { mps: number; senators: number };
 };
 
@@ -484,7 +488,7 @@ export interface MemberActivityDay {
  * The grid groups the days into weeks (All time) or shows them one by one (a year).
  * Speeches are counted the same way as the header total (getMemberStats).
  * A bill counts once on each day the member spoke on it.
- * A sponsored bill counts on the day it was first mentioned in Parliament,
+ * A bill they moved counts on the day it was first mentioned in Parliament,
  * because bills have no "date introduced" of their own.
  */
 export async function getMemberActivityByDay(memberId: string): Promise<MemberActivityDay[]> {

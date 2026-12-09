@@ -48,7 +48,7 @@ type ListKey = (typeof LISTS)[number];
 const LIST_LABELS: Record<ListKey, string> = {
   topics: "Topics",
   bills: "Bills debated",
-  sponsored: "Bills sponsored",
+  sponsored: "Bills moved",
 };
 
 /** Does a section name match a topic kind's ILIKE pattern? Same rule as the database. */
@@ -204,7 +204,7 @@ export function meta({ data }: Route.MetaArgs) {
   const m = data?.member;
   const name = m ? formatMemberName(m.name) : "Member";
   const details = [m?.party, m?.constituency, m?.house].filter(Boolean).join(", ");
-  const description = `Parliamentary profile for ${name}${details ? ` (${details})` : ""}. Speeches, bills sponsored, and committee memberships in Kenya's 13th Parliament.`;
+  const description = `Parliamentary profile for ${name}${details ? ` (${details})` : ""}. Speeches, bills moved, and committee memberships in Kenya's 13th Parliament.`;
   return [
     { title: `${name} | Bunge Hub` },
     { name: "description", content: description },
@@ -509,7 +509,7 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
           <ListPreview
             label={LIST_LABELS.sponsored}
             count={sponsoredCount}
-            seeAll={`See all ${plural(sponsoredCount, "bill", "bills")} sponsored`}
+            seeAll={`See all ${plural(sponsoredCount, "bill", "bills")} moved`}
             seeAllHref={hrefWith({ list: "sponsored", q: null, type: null, show: null })}
           >
             {sponsored.map((b) => (
