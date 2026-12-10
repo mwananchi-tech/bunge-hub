@@ -18,8 +18,10 @@ import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
 import { NewsCoverage } from "~/components/NewsCoverage";
 import { Breadcrumb } from "~/components/ui/Breadcrumb";
+import { buttonClasses } from "~/components/ui/Button";
 import { InfoTooltip } from "~/components/ui/InfoTooltip";
 import { MarkdownContent } from "~/components/ui/MarkdownContent";
+import { billViewsEmail } from "~/lib/bill-views";
 import { breadcrumbTrail } from "~/lib/breadcrumb-trail.server";
 import { useResolvedTheme } from "~/lib/hooks/use-resolved-theme";
 import { getFromParam } from "~/lib/navigation";
@@ -205,6 +207,8 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
         ? `/sittings/${selected.sittingId}`
         : null;
 
+  const viewsEmail = billViewsEmail(bill);
+
   return (
     <div className="page-frame py-12">
       {/* Bill header */}
@@ -279,6 +283,23 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                 </li>
               ))}
             </ol>
+          )}
+          {/* Have your say: only while the bill is still before a committee in
+              the House it started in (see billViewsEmail). */}
+          {viewsEmail && (
+            <div className="mt-4 border-t border-border pt-4">
+              <a
+                href={viewsEmail.href}
+                className={buttonClasses({ variant: "outlined", size: "sm" })}
+              >
+                Email your views to Parliament
+              </a>
+              <p className="mt-2 text-xs leading-relaxed text-muted">
+                Opens your email app with a memorandum to {viewsEmail.clerk} ({viewsEmail.email}).
+                Committees take written views on a bill after its First Reading, by a deadline in
+                Parliament&apos;s call for views; check that the call is still open before you send.
+              </p>
+            </div>
           )}
         </div>
       )}

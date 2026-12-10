@@ -11,6 +11,8 @@ export type Bill = {
   name: string;
   billNumber: string | null;
   year: number | null;
+  /** The House the bill started in, when the tracker or its number says. */
+  house: string | null;
   sponsor: string | null;
   sponsorId: string | null;
   summary: string | null;
