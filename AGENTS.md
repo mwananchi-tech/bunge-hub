@@ -96,6 +96,11 @@ A frame is a filled box that sets a group apart: `rounded` (4px), `p-4`, a fill 
 - The **CommandPalette** (`Ctrl/Cmd+K`) is the only overlay pattern in the codebase; if a new overlay is genuinely needed, follow its backdrop/escape/focus conventions. There is no drawer pattern.
 - **The sitting video layer**: `SittingVideoPlayer` owns the YouTube IFrame API (seek, playhead poll, `?t=` deep links). Timestamp chips on section headers come from `sitting_section_timestamps` (filled by msingi); a section without a timestamp shows no chip, never a wrong jump. `NoVideoThumbnail` is the placeholder when a sitting has no stream.
 
+### Discoverability (search engines and AI assistants)
+
+- `public/llms.txt`, the About page's "How to follow Kenya's Parliament" section and `lib/structured-data.ts` (schema.org JSON-LD in every page's head) describe what Bunge Hub does and that Mwananchi Tech makes it. When a feature is added or removed, update them in the same PR.
+- `public/robots.txt` blocks only AI *training* crawlers. Don't add AI *search* crawlers (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot) or `Google-Extended`: blocking them keeps Bunge Hub out of AI answers.
+
 ### Copy and voice
 
 Short, direct, human. Kenya-first framing for a Kenyan audience ("MPs", "Senate", "National Assembly"). No marketing tone, no filler. Buttons say what they do ("Jump to 2:14:31", "Download PDF"); empty states are honest ("No video yet.").

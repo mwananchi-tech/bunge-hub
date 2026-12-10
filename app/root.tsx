@@ -11,6 +11,7 @@ import {
 import { BottomNav } from "~/components/BottomNav";
 import { Nav } from "~/components/Nav";
 import { NavigationProgress } from "~/components/NavigationProgress";
+import { STRUCTURED_DATA } from "~/lib/structured-data";
 import { themeInitScript } from "~/lib/theme";
 
 import type { Route } from "./+types/root";
@@ -25,6 +26,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <link rel="icon" type="image/png" href="/logo.png" />
         <meta name="theme-color" content="#1c1917" />
         <meta property="og:site_name" content="Bunge Hub" />
+        <script
+          type="application/ld+json"
+          // A constant, not user input: safe to inline.
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
+        />
         <meta name="twitter:card" content="summary" />
         <Meta />
         <Links />
@@ -62,7 +68,7 @@ export default function App() {
             <span>
               Developed by{" "}
               <a
-                href="https://mwananchi-tech.github.io"
+                href="https://mwananchi.tech"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:underline"
@@ -77,6 +83,14 @@ export default function App() {
             <Link to="/about" className="hover:underline">
               About
             </Link>
+            <a
+              href="https://bunge-graph.mwananchi.tech"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:underline"
+            >
+              Bunge Graph ↗
+            </a>
           </div>
           <div className="flex items-center gap-4">
             <a

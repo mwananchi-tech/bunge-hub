@@ -72,7 +72,7 @@ export async function loader() {
 
 export function meta() {
   const description =
-    "Kenya's parliamentary record, open and searchable. Every sitting, bill and member of the 13th Parliament.";
+    "Follow Kenya's Parliament: what MPs and Senators said in every sitting, where each bill stands, and how to send your views. Open and free, by Mwananchi Tech.";
   return [
     { title: "Bunge Hub | Kenya's Parliament, open to every mwananchi" },
     { name: "description", content: description },
