@@ -37,7 +37,7 @@ jobs:
         id: msingi
         run: echo "sha=$(git ls-remote https://github.com/mwananchi-tech/msingi refs/heads/main | cut -f1)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/bin/msingi-pipeline
