@@ -288,14 +288,29 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
               the House it started in (see billViewsEmail). */}
           {viewsEmail && (
             <div className="mt-4 border-t border-border pt-4">
-              <a
-                href={viewsEmail.href}
-                className={buttonClasses({ variant: "outlined", size: "sm" })}
-              >
-                Email your views to Parliament
-              </a>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={viewsEmail.href}
+                  className={buttonClasses({ variant: "outlined", size: "sm" })}
+                >
+                  Email your views to Parliament
+                </a>
+                {viewsEmail.civicAiUrl && (
+                  <a
+                    href={viewsEmail.civicAiUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonClasses({ variant: "outlined", size: "sm" })}
+                  >
+                    Comment on CivicAI ↗
+                  </a>
+                )}
+              </div>
               <p className="mt-2 text-xs leading-relaxed text-muted">
-                Opens your email app with a memorandum to {viewsEmail.clerk} ({viewsEmail.email}).
+                The email opens your email app with a memorandum to {viewsEmail.clerk} (
+                {viewsEmail.email}).
+                {viewsEmail.civicAiUrl &&
+                  " CivicAI is the National Assembly's own platform: find the bill there to read it and comment clause by clause."}{" "}
                 Committees take written views on a bill after its First Reading, by a deadline in
                 Parliament&apos;s call for views; check that the call is still open before you send.
               </p>
