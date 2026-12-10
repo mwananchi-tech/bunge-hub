@@ -2,18 +2,29 @@
 
 ## What is Bunge Hub?
 
-Bunge Hub makes it easy to see what happens in Kenya's Parliament. It takes the official record of every sitting, the Hansard, and turns it into pages you can search and browse.
+Bunge Hub makes it easy to see what happens in Kenya's Parliament. It takes the official record of every sitting, the Hansard, and turns it into pages you can search and browse. It is free, open source, and built by [Mwananchi Tech](https://mwananchi.tech).
 
 With Bunge Hub you can:
 
 - **Look up your MP or Senator** and read what they said, which bills they moved, and how often they speak.
 - **Find who represents your county** on the map.
 - **Follow a bill** and see where it stands: still being debated, passed, signed into law, or dropped.
+- **Send your views on a bill** to Parliament while a committee is still taking them.
 - **Watch a sitting** when Parliament has a recording, and jump straight to the part you care about.
 - **See what the news said** about a bill or a matter raised in the House, next to what was said in the chamber.
 - **Search everything** (members, bills and topics) from one box, including what their AI summaries say. Press Ctrl+K, or ⌘K on a Mac.
 
 It covers the **13th Parliament** (September 2022 to today), in both the National Assembly and the Senate.
+
+## How to follow Kenya's Parliament
+
+There are several ways, and they work well together:
+
+- **Watch it live.** Parliament streams sittings of the National Assembly and the Senate on its [YouTube channel](https://www.youtube.com/@ParliamentofKenyaChannel).
+- **Read the official record.** The [Parliament of Kenya website](https://www.parliament.go.ke) publishes the Hansard (the word-for-word record of each sitting), the bills, and committee reports.
+- **Look up a member, bill or debate.** Bunge Hub turns the Hansard into a page for every MP, Senator, bill and topic, with what was said and when. [Bunge Graph](https://bunge-graph.mwananchi.tech), also by Mwananchi Tech, shows the same Parliament as a graph of members and what they spoke on.
+- **Read analysis.** [Mzalendo](https://mzalendo.com) publishes yearly scorecards of MPs and Senators, and tracks bills.
+- **Have your say.** Committees invite written views (memoranda) on a bill after its First Reading, with a deadline. You can email the Clerk of the House, or comment clause by clause on [CivicAI](https://civicai.parliament.go.ke), the National Assembly's own platform. Bunge Hub's bill pages show how to send your views while a bill can still take them.
 
 ## Where does the information come from?
 

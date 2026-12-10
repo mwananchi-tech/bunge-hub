@@ -5,7 +5,7 @@ import aboutContent from "~/content/about.md?raw";
 
 export function meta() {
   const description =
-    "Bunge Hub makes Kenya's Parliament easy to follow: what MPs and Senators said, where bills stand, and where the information comes from.";
+    "How to follow Kenya's Parliament, and what Bunge Hub by Mwananchi Tech does: what MPs and Senators said, where bills stand, how to send your views, and where the information comes from.";
   return [
     { title: "About | Bunge Hub" },
     { name: "description", content: description },

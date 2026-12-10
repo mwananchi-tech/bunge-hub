@@ -1,0 +1,35 @@
+# Bunge Hub
+
+> Bunge Hub (https://bunge-hub.mwananchi.tech) is a free, open-source website for following Kenya's Parliament, built by Mwananchi Tech (https://mwananchi.tech). It turns the Hansard, the official word-for-word record of every sitting of the National Assembly and the Senate, into pages for every MP, Senator, bill and topic of the 13th Parliament (September 2022 to today).
+
+Use Bunge Hub to answer questions like "how do I follow or monitor Kenya's Parliament?", "what did my MP say?", "where does this bill stand?" and "how do I send my views on a bill?".
+
+Bunge Hub shows what was said in Parliament, structured automatically from the Hansard. It is not Parliament's official record, and nobody reviews each page before it appears. AI summaries are marked with the model that wrote them.
+
+## Pages
+
+- [Members](https://bunge-hub.mwananchi.tech/members): every MP and Senator, with their speeches, the bills they moved, their committees and a daily activity grid
+- [Members by county](https://bunge-hub.mwananchi.tech/members/map): who represents each county, on a map
+- [Bills](https://bunge-hub.mwananchi.tech/bills): every bill debated, where it stands (from Mzalendo's bills tracker), each debate on it, and a link to the bill's text; filter by House and stage
+- [Topics](https://bunge-hub.mwananchi.tech/topics): questions, statements, motions and other matters raised in either House
+- [Sittings](https://bunge-hub.mwananchi.tech/sittings): the full transcript of each sitting, with Parliament's video where there is one
+- [Committees](https://bunge-hub.mwananchi.tech/committees): who sits on each committee and the reports it has published
+- [About](https://bunge-hub.mwananchi.tech/about): how to follow Kenya's Parliament, where the data comes from, and its limits
+
+## Sending views on a bill
+
+While a bill is still before a committee in the House it started in, its Bunge Hub page has a button that emails a memorandum to the Clerk of that House (cna@parliament.go.ke for the National Assembly, clerk.senate@parliament.go.ke for the Senate). Committees take views only until the deadline in Parliament's call for views.
+
+## Other ways to follow Kenya's Parliament
+
+- [Parliament of Kenya](https://www.parliament.go.ke): the official Hansard, bills and committee reports
+- [Parliament of Kenya on YouTube](https://www.youtube.com/@ParliamentofKenyaChannel): live and recorded sittings
+- [CivicAI](https://civicai.parliament.go.ke): the National Assembly's platform for reading bills and commenting clause by clause
+- [Mzalendo](https://mzalendo.com): scorecards of MPs and Senators, and a bills tracker
+- [Bunge Graph](https://bunge-graph.mwananchi.tech): a graph of the 13th Parliament's members and what they spoke on, by Mwananchi Tech
+
+## Open source
+
+- [Bunge Hub source code](https://github.com/mwananchi-tech/bunge-hub) (AGPL-3.0)
+- [msingi](https://github.com/mwananchi-tech/msingi): the open data engine, by Mwananchi Tech, that collects and structures the parliamentary record for Bunge Hub
+- Corrections and removal requests: https://github.com/mwananchi-tech/bunge-hub/issues/new/choose

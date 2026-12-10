@@ -3,10 +3,15 @@
 # database load without sending readers; those that ignore this file are
 # blocked by the Vercel firewall.
 
-# AI training and dataset crawlers
+# AI training and dataset crawlers. Only crawlers that collect training data
+# are listed. AI search crawlers (OAI-SearchBot and ChatGPT-User for ChatGPT,
+# Claude-SearchBot and Claude-User for Claude, PerplexityBot) fall under the
+# "*" rule below, so assistants can find and cite Bunge Hub when someone asks
+# how to follow Kenya's Parliament. Google-Extended is left out on purpose: it
+# is not a crawler (Googlebot fetches the pages either way), and blocking it
+# also keeps the site out of Gemini's answers, not just its training.
 User-agent: CCBot
 User-agent: GPTBot
-User-agent: Google-Extended
 User-agent: meta-externalagent
 User-agent: Bytespider
 User-agent: Amazonbot
