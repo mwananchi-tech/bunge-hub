@@ -19,7 +19,19 @@ type House = keyof typeof CLERKS;
  *  closed and the bill may be in the other House, so we don't guess. */
 const OPEN_STAGES = /^(First|Second) Reading$/i;
 
-export type ViewsEmail = { href: string; email: string; clerk: string };
+/** CivicAI, the National Assembly's own public participation platform: read a
+ *  bill, then comment clause by clause. Its bill pages use its own ids, which we
+ *  can't match to ours, so this is its list of bills. The Senate has no such
+ *  platform yet. */
+export const CIVICAI_BILLS_URL = "https://civicai.parliament.go.ke/bills";
+
+export type ViewsEmail = {
+  href: string;
+  email: string;
+  clerk: string;
+  /** Set for National Assembly bills: where to comment online instead. */
+  civicAiUrl: string | null;
+};
 
 /**
  * A prefilled email of views on a bill to the Clerk of its House, or null when
@@ -66,5 +78,6 @@ export function billViewsEmail(
     href: `mailto:${clerk.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
     email: clerk.email,
     clerk: clerk.title,
+    civicAiUrl: house === "National Assembly" ? CIVICAI_BILLS_URL : null,
   };
 }
