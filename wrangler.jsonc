@@ -11,6 +11,10 @@
   // more than the one to the reader.
   "placement": { "mode": "smart" },
   "observability": { "enabled": true },
+  // Workers Builds runs `wrangler preview` for branches other than main; the
+  // block can stay empty (previews use the secrets set for them in the
+  // dashboard).
+  "previews": {},
   "upload_source_maps": true
   // Secrets (set in the dashboard or with `wrangler secret put`):
   // DATABASE_URL, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN.
