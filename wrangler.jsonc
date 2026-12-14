@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bunge-hub",
+  "main": "./workers/app.ts",
+  "compatibility_date": "2026-11-01",
+  // postgres.js and AsyncLocalStorage need Node's APIs; this also fills
+  // process.env with the Worker's variables and secrets.
+  "compatibility_flags": ["nodejs_compat"],
+  // Run next to the database (Postgres is in the EU), not next to each reader:
+  // a page makes several queries, so the round trips to the database matter
+  // more than the one to the reader.
+  "placement": { "mode": "smart" },
+  "observability": { "enabled": true },
+  "upload_source_maps": true
+  // Secrets (set in the dashboard or with `wrangler secret put`):
+  // DATABASE_URL, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN.
+}

@@ -102,7 +102,8 @@ procedure is in the
 
 ```bash
 npm run build                   # production build
-npm run start                   # serve the production build
+npm run preview                 # build, then serve it in workerd (Cloudflare's runtime) locally
+npm run deploy                  # build and deploy to Cloudflare Workers (needs wrangler login)
 npm run typecheck               # TypeScript type check
 npm run lint                    # ESLint
 npm run lint:fix                # ESLint with auto-fix
@@ -112,12 +113,11 @@ npm run sync-types              # sync generated transcript types from msingi (m
 npm run sync-types:from-source  # regenerate them from msingi's Rust source (make sync-types-from-source)
 ```
 
-## Docker
+## Hosting
 
-```bash
-docker build -t bunge-hub .
-docker run -p 3000:3000 -e DATABASE_URL=postgres://... bunge-hub
-```
+Bunge Hub runs on [Cloudflare Workers](https://developers.cloudflare.com/workers/). `wrangler.jsonc` configures the Worker and `workers/app.ts` is its entry point. Workers Builds deploys `main` to production on every push (build command `npm run build`, deploy command `npx wrangler deploy`). The Worker needs the secrets `DATABASE_URL`, `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+
+`npm run dev` and `npm run preview` also run the app in workerd, so local behaviour matches production.
 
 ## Contributing
 

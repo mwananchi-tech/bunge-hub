@@ -1,22 +1,32 @@
 import postgres from "postgres";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is not set");
-}
+import { requestContext } from "~/lib/request-context.server";
 
-// Singleton connection — Vite HMR can re-import modules, guard against
-// creating multiple pools in development.
-declare global {
-  var __db: postgres.Sql | undefined;
-}
-
-export const db: postgres.Sql =
-  global.__db ??
-  (global.__db = postgres(process.env.DATABASE_URL, {
-    max: 10,
-    idle_timeout: 30,
+/** A Postgres client for one request. postgres.js connects lazily, so a page
+ *  that runs no query opens no connection. */
+export function createSql(connectionString: string): postgres.Sql {
+  return postgres(connectionString, {
+    // Hyperdrive pools connections, so one request needs only a few.
+    max: 5,
     transform: postgres.camel,
     connection: {
       search_path: "public",
     },
-  }));
+  });
+}
+
+/**
+ * The current request's client, used exactly like a postgres.js `sql`:
+ * db`select …`, db(rows), db.unsafe(…). Every call is forwarded to the client
+ * that `workers/app.ts` opened for this request.
+ */
+export const db = new Proxy((() => {}) as unknown as postgres.Sql, {
+  apply(_target, _this, args: unknown[]) {
+    return (requestContext().sql as unknown as (...a: unknown[]) => unknown)(...args);
+  },
+  get(_target, prop) {
+    const sql = requestContext().sql;
+    const value = Reflect.get(sql, prop, sql);
+    return typeof value === "function" ? value.bind(sql) : value;
+  },
+});

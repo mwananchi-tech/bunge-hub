@@ -1,4 +1,5 @@
 import { db } from "~/lib/db.server";
+import { EDGE_TTL, EDGE_TTL_HEADER } from "~/lib/edge-cache";
 
 const BASE = "https://bunge-hub.mwananchi.tech";
 
@@ -31,10 +32,9 @@ ${urls.map((url) => `  <url><loc>${url}</loc></url>`).join("\n")}
   return new Response(xml, {
     headers: {
       "Content-Type": "application/xml",
-      // Vercel's CDN ignores a plain max-age on a function response, so
-      // without this every crawler fetch ran four table scans.
-      "Cache-Control": "public, max-age=3600",
-      "Vercel-CDN-Cache-Control": "max-age=86400, stale-while-revalidate=86400",
+      // Held at the edge for a day: without it every crawler fetch ran four
+      // table scans.
+      [EDGE_TTL_HEADER]: String(EDGE_TTL.daily),
     },
   });
 }

@@ -1,7 +1,7 @@
 # Search engines and link previews (Google, Bing, facebookexternalhit,
 # WhatsApp, ...) are welcome. The crawlers below made up most of the
 # database load without sending readers; those that ignore this file are
-# blocked by the Vercel firewall.
+# blocked by the firewall.
 
 # AI training and dataset crawlers. Only crawlers that collect training data
 # are listed. AI search crawlers (OAI-SearchBot and ChatGPT-User for ChatGPT,

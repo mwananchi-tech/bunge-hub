@@ -1,21 +1,12 @@
 import { Redis } from "@upstash/redis";
 
-// Upstash Redis over REST, used as a query cache in production only.
-// Development and Vercel previews query Postgres directly: previews must not
-// write result shapes from unmerged query changes into the production cache.
-// Nothing here may throw at import time.
-declare global {
-  var __redis: Redis | null | undefined;
-}
-
-function isProduction() {
-  return process.env.VERCEL_ENV
-    ? process.env.VERCEL_ENV === "production"
-    : process.env.NODE_ENV === "production";
-}
-
+// Upstash Redis over REST, used as a query cache. The client exists whenever
+// its credentials are set, but cache.server.ts uses it only while serving the
+// production site (sharedCacheEnabled): development and previews query
+// Postgres directly, so previews never write result shapes from unmerged
+// query changes into the production cache. Nothing here may throw at import
+// time.
 function createRedis(): Redis | null {
-  if (!isProduction()) return null;
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) return null;
@@ -31,5 +22,11 @@ function createRedis(): Redis | null {
   });
 }
 
-export const redis: Redis | null =
-  global.__redis !== undefined ? global.__redis : (global.__redis = createRedis());
+let client: Redis | null | undefined;
+
+/** The Redis client, created on first use: a Worker's environment variables
+ *  are read when a request arrives, not when the module loads. */
+export function getRedis(): Redis | null {
+  if (client === undefined) client = createRedis();
+  return client;
+}
