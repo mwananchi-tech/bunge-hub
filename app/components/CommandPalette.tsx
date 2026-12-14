@@ -102,7 +102,7 @@ export function CommandPalette({ open, onClose, restore }: Props) {
         const res = await fetch(`/search?q=${encodeURIComponent(query)}`, {
           signal: controller.signal,
         });
-        const data = await res.json();
+        const data = (await res.json()) as { results?: SearchResult[] };
         setResults(data.results ?? []);
         setActiveIdx(0);
         fetchedFor.current = query;

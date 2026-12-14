@@ -34,7 +34,7 @@ Follow [Local development](README.md#local-development) in the README: start Pos
 
 - Use [conventional commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `ci:`.
 - Write the PR description for the reviewer: what changed and why in the first paragraph, then the details, then how you tested it. Add a screenshot for visible changes. Say plainly what you did not test.
-- CI must pass: lint, format, build, and a check that rejects AI co-author lines. Vercel builds a preview of every PR.
+- CI must pass: lint, format, build, and a check that rejects AI co-author lines. Cloudflare Workers Builds builds a preview of every PR.
 - PRs are squash-merged by a maintainer, and merging to `main` deploys to production. Dependabot handles dependency bumps, so please do not open manual version bumps.
 
 ## Data and secrets

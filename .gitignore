@@ -6,3 +6,8 @@
 /.react-router/
 /build/
 .vercel
+
+# Cloudflare
+.wrangler/
+.dev.vars*
+worker-configuration.d.ts

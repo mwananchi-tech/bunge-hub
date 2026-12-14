@@ -1,4 +1,5 @@
-import { redis } from "~/lib/redis.server";
+import { getRedis } from "~/lib/redis.server";
+import { sharedCacheEnabled } from "~/lib/request-context.server";
 
 /** Bump to drop every cached entry, e.g. after a query's result shape changes. */
 const CACHE_VERSION = 4;
@@ -63,6 +64,7 @@ export async function cached<T>(
   load: () => Promise<T>,
   { shouldStore }: { shouldStore?: (value: T) => boolean } = {}
 ): Promise<T> {
+  const redis = sharedCacheEnabled() ? getRedis() : null;
   if (!redis) return load();
   const key = `bh:v${CACHE_VERSION}:${name}:${stableStringify(args ?? null)}`;
 
