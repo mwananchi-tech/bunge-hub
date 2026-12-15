@@ -230,3 +230,28 @@ export async function getBillJourney(billId: string) {
   `;
   });
 }
+
+/** A committee report about a bill, with the committee that published it. */
+export type BillReport = {
+  id: string;
+  title: string;
+  url: string;
+  uploadedMonth: Date | null;
+  committeeId: string;
+  committeeName: string;
+};
+
+/**
+ * The committee reports msingi linked to this bill, newest first. An indexed
+ * lookup on `committee_reports.bill_id`, so it is not cached.
+ */
+export async function getBillReports(billId: string) {
+  return db<BillReport[]>`
+    SELECT r.id, r.title, r.url, r.uploaded_month,
+           c.id AS committee_id, c.name AS committee_name
+    FROM committee_reports r
+    JOIN committees c ON c.id = r.committee_id
+    WHERE r.bill_id = ${billId} AND r.active
+    ORDER BY r.uploaded_month DESC NULLS LAST, r.title
+  `;
+}
