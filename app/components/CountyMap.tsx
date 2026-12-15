@@ -20,10 +20,11 @@ import {
   countyKey,
   zoomViewBox,
 } from "~/lib/county-map";
+import { formatCount, plural } from "~/lib/format";
 import { formatMemberName } from "~/lib/member-name";
 import { type SeatKind, memberSeat } from "~/lib/member-seat";
 import { fromParam } from "~/lib/navigation";
-import type { MapMember } from "~/lib/queries/members.server";
+import type { MapMember } from "~/lib/server/queries/members.server";
 
 const FULL_VIEW = `0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`;
 const CARD_WIDTH = 240;
@@ -55,9 +56,9 @@ function seatMix(rows: Row[]) {
   const n = (kind: SeatKind) => rows.filter((r) => r.kind === kind).length;
   const mps = n("mp");
   return [
-    mps > 0 && `${mps} MP${mps === 1 ? "" : "s"}`,
+    mps > 0 && `${plural(mps, "MP", "MPs")}`,
     n("woman-rep") > 0 && "1 Woman Rep",
-    n("senator") > 0 && `${n("senator")} Senator${n("senator") === 1 ? "" : "s"}`,
+    n("senator") > 0 && `${plural(n("senator"), "Senator", "Senators")}`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -273,7 +274,7 @@ export function CountyMap({
                     role="button"
                     tabIndex={0}
                     aria-pressed={selected === county.key}
-                    aria-label={`${county.name} County, ${count} member${count === 1 ? "" : "s"}`}
+                    aria-label={`${county.name} County, ${plural(count, "member", "members")}`}
                     onClick={() => pick(county.key)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
@@ -385,7 +386,7 @@ export function CountyMap({
           <>
             <h2 className="font-serif text-[22px] leading-tight">{titleOf(selected)}</h2>
             <p className="mt-1 text-[13px] text-muted">
-              {rows.length} member{rows.length === 1 ? "" : "s"} · {seatMix(rows)}
+              {plural(rows.length, "member", "members")} · {seatMix(rows)}
             </p>
             {sections.map(({ title, kind }) => {
               const list = rows
@@ -451,7 +452,7 @@ export function CountyMap({
             </h3>
             <div className="mt-2 grid grid-cols-3 gap-1.5">
               {[
-                [totalServing.toLocaleString(), "serving members"],
+                [formatCount(totalServing), "serving members"],
                 ["47", "counties"],
                 ["290", "constituencies"],
               ].map(([value, label]) => (

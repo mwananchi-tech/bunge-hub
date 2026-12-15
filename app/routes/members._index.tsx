@@ -16,10 +16,12 @@ import {
 } from "~/components/ui/FilterSheet";
 import { Pagination } from "~/components/ui/Pagination";
 import { StatTile } from "~/components/ui/StatTile";
+import { formatCount, plural } from "~/lib/format";
 import { formatMemberName } from "~/lib/member-name";
 import { memberSeat } from "~/lib/member-seat";
 import { fromParam } from "~/lib/navigation";
-import { countCommittees } from "~/lib/queries/committees.server";
+import { listPage, pageParam } from "~/lib/route-params";
+import { countCommittees } from "~/lib/server/queries/committees.server";
 import {
   type MemberSort,
   type MemberType,
@@ -27,7 +29,7 @@ import {
   getCommitteesByHouse,
   getMemberActivity,
   listMembers,
-} from "~/lib/queries/members.server";
+} from "~/lib/server/queries/members.server";
 
 import type { Route } from "./+types/members._index";
 
@@ -68,7 +70,7 @@ async function loadList(url: URL) {
   const q = url.searchParams.get("q") ?? undefined;
   const committee = url.searchParams.get("committee") ?? undefined;
   const memberType = (url.searchParams.get("type") ?? undefined) as MemberType | undefined;
-  const page = Number(url.searchParams.get("page") ?? 1);
+  const page = pageParam(url);
 
   const [rows, committees, totalCount] = await Promise.all([
     listMembers({ house, sort, q, committee, memberType, page, limit: LIMIT }),
@@ -76,9 +78,9 @@ async function loadList(url: URL) {
     countMembers({ house, q, committee, memberType, sort }),
   ]);
 
-  const hasMore = rows.length > LIMIT;
+  const { items, hasMore } = listPage(rows, LIMIT);
   return {
-    members: rows.slice(0, LIMIT),
+    members: items,
     house,
     sort,
     q,
@@ -178,7 +180,7 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
       pluralLabel: "committees",
       options: [
         { value: "", label: "All" },
-        ...draftCommittees.map((c: any) => ({
+        ...draftCommittees.map((c) => ({
           value: c.name,
           label: c.name.charAt(0).toUpperCase() + c.name.slice(1),
         })),
@@ -209,7 +211,7 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
           <ParliamentInfo topic="members" />
         </div>
         <p className="text-sm text-muted">
-          13th Parliament · 2022 to present · {totalCount.toLocaleString()} member
+          13th Parliament · 2022 to present · {formatCount(totalCount)} member
           {totalCount !== 1 ? "s" : ""}
         </p>
       </div>
@@ -326,15 +328,15 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
         applyLabel={
           draftCount === undefined
             ? "Show members"
-            : `Show ${draftCount.toLocaleString()} member${draftCount !== 1 ? "s" : ""}`
+            : `Show ${plural(draftCount, "member", "members")}`
         }
       />
 
       {members.length === 0 ? (
-        <p style={{ color: "var(--color-muted)" }}>No members found.</p>
+        <p className="text-muted">No members found.</p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {members.map((m: any, i: number) => {
+          {members.map((m, i) => {
             const displayName = formatMemberName(m.name);
             // Place in the whole ranked list, so page 2 carries on from 36
             const rank = (page - 1) * LIMIT + i + 1;
@@ -374,23 +376,15 @@ export default function MembersIndex({ loaderData }: Route.ComponentProps) {
                     </div>
                   )}
                   <div className="text-xs mt-0.5 flex items-center justify-between gap-2">
-                    <span className="truncate" style={{ color: "var(--color-muted)" }}>
-                      {m.party ?? m.house}
-                    </span>
+                    <span className="truncate text-muted">{m.party ?? m.house}</span>
                     {(sort === "most-active" || sort === "least-active") && (
-                      <span
-                        className="shrink-0 tabular-nums"
-                        style={{ color: "var(--color-muted)" }}
-                      >
-                        {Number(m.totalSpeeches).toLocaleString()} speech
+                      <span className="shrink-0 tabular-nums text-muted">
+                        {formatCount(m.totalSpeeches)} speech
                         {Number(m.totalSpeeches) === 1 ? "" : "es"}
                       </span>
                     )}
                     {sort === "most-sponsored" && (
-                      <span
-                        className="shrink-0 tabular-nums"
-                        style={{ color: "var(--color-muted)" }}
-                      >
+                      <span className="shrink-0 tabular-nums text-muted">
                         {Number(m.billsSponsored)} bill{Number(m.billsSponsored) === 1 ? "" : "s"}
                       </span>
                     )}

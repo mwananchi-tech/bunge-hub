@@ -7,8 +7,8 @@ import {
   forgetPaletteSnapshot,
   savePaletteSnapshot,
 } from "~/lib/palette-history";
-import type { SearchResult } from "~/lib/queries/search.server";
 import { snippetParts } from "~/lib/search-snippet";
+import type { SearchResult } from "~/lib/server/queries/search.server";
 
 type ResultType = SearchResult["type"];
 type Tab = "all" | ResultType;
@@ -203,8 +203,8 @@ export function CommandPalette({ open, onClose, restore }: Props) {
           style={{ borderColor: "var(--color-border)" }}
         >
           <svg
-            className="w-4 h-4 shrink-0"
-            style={{ color: "var(--color-muted)" }}
+            className="w-4 h-4 shrink-0 text-muted"
+
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -222,8 +222,7 @@ export function CommandPalette({ open, onClose, restore }: Props) {
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Search members, bills, topics…"
-            className="flex-1 bg-transparent outline-none text-sm"
-            style={{ color: "var(--color-text)" }}
+            className="flex-1 bg-transparent outline-none text-sm text-text"
           />
           {loading && (
             <div
@@ -273,10 +272,7 @@ export function CommandPalette({ open, onClose, restore }: Props) {
             {groups.map(({ type, items }) => (
               <div key={type}>
                 {tab === "all" && (
-                  <div
-                    className="px-4 pt-3 pb-1 text-xs font-medium uppercase tracking-widest"
-                    style={{ color: "var(--color-muted)" }}
-                  >
+                  <div className="px-4 pt-3 pb-1 text-xs font-medium uppercase tracking-widest text-muted">
                     {TYPE_LABELS[type]}
                   </div>
                 )}
@@ -294,17 +290,9 @@ export function CommandPalette({ open, onClose, restore }: Props) {
                     >
                       <span className="flex-1 min-w-0">
                         <span className="block truncate text-sm">{item.title}</span>
-                        <span
-                          className="block truncate text-xs"
-                          style={{ color: "var(--color-muted)" }}
-                        >
-                          {item.subtitle}
-                        </span>
+                        <span className="block truncate text-xs text-muted">{item.subtitle}</span>
                         {item.snippet && (
-                          <span
-                            className="mt-0.5 block text-xs line-clamp-2"
-                            style={{ color: "var(--color-muted)" }}
-                          >
+                          <span className="mt-0.5 block text-xs line-clamp-2 text-muted">
                             <span className="font-medium">In AI summary: </span>
                             {snippetParts(item.snippet).map((part, i) =>
                               part.match ? (
@@ -346,13 +334,13 @@ export function CommandPalette({ open, onClose, restore }: Props) {
         )}
 
         {query.length >= 2 && results.length === 0 && !loading && (
-          <div className="px-4 py-8 text-center text-sm" style={{ color: "var(--color-muted)" }}>
+          <div className="px-4 py-8 text-center text-sm text-muted">
             No results for &ldquo;{query}&rdquo;
           </div>
         )}
 
         {query.length < 2 && (
-          <div className="px-4 py-6 text-center text-sm" style={{ color: "var(--color-muted)" }}>
+          <div className="px-4 py-6 text-center text-sm text-muted">
             Type at least 2 characters to search
           </div>
         )}

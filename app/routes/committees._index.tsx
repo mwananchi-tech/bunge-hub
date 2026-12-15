@@ -2,7 +2,8 @@ import { Link } from "react-router";
 
 import { Breadcrumb } from "~/components/ui/Breadcrumb";
 import { committeeTitle } from "~/lib/committee-name";
-import { listCommittees } from "~/lib/queries/committees.server";
+import { plural } from "~/lib/format";
+import { listCommittees } from "~/lib/server/queries/committees.server";
 
 import type { Route } from "./+types/committees._index";
 
@@ -93,7 +94,7 @@ export default function Committees({ loaderData }: Route.ComponentProps) {
                       {committeeTitle(c.name)}
                     </span>
                     <span className="block text-xs text-muted">
-                      {c.members} members · {c.reports} {c.reports === 1 ? "report" : "reports"}
+                      {c.members} members · {plural(c.reports, "report", "reports")}
                     </span>
                   </span>
                   <span aria-hidden="true" className="text-muted">

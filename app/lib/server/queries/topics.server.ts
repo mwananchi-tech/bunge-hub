@@ -1,5 +1,5 @@
-import { TTL, cached } from "~/lib/cache.server";
-import { db } from "~/lib/db.server";
+import { TTL, cached } from "~/lib/server/cache.server";
+import { db } from "~/lib/server/db.server";
 
 const QS_TYPES = [
   "Questions And Statements",
@@ -13,13 +13,21 @@ const HEARING_TYPES = ["Communication From The Chair", "Communications From The 
 
 const ALL_TYPES = [...QS_TYPES, ...HEARING_TYPES];
 
-/** A topic matches `q` by its title, or by its AI summary (unstemmed, see search.server.ts). */
-function topicSearchFilter(q?: string) {
-  return q
+type TopicTab = "qs" | "hearings" | "";
+type TopicFilters = { tab?: TopicTab; q?: string; house?: string };
+
+/** The WHERE conditions a topic list and its count share. The tab picks the
+ *  section types; a topic matches `q` by its title, or by its AI summary
+ *  (unstemmed, see search.server.ts). */
+function topicFilters({ tab = "qs", q, house }: TopicFilters) {
+  const types = tab === "hearings" ? HEARING_TYPES : tab === "" ? ALL_TYPES : QS_TYPES;
+  const search = q
     ? db`AND (t.title ILIKE ${`%${q}%`}
            OR (numnode(websearch_to_tsquery('english', ${q})) > 0
                AND t.summary_search_vector @@ websearch_to_tsquery('simple', ${q})))`
     : db``;
+  const inHouse = house ? db`AND s.house = ${house}` : db``;
+  return db`t.section_type IN (SELECT unnest(${types}::text[])) AND t.active ${search} ${inHouse}`;
 }
 
 export async function listTopics({
@@ -30,17 +38,14 @@ export async function listTopics({
   page = 1,
   limit = 40,
 }: {
-  tab?: "qs" | "hearings" | "";
+  tab?: TopicTab;
   q?: string;
   house?: string;
   sort?: "recent" | "most-speeches";
   page?: number;
   limit?: number;
 } = {}) {
-  const types = tab === "hearings" ? HEARING_TYPES : tab === "" ? ALL_TYPES : QS_TYPES;
   const offset = (page - 1) * limit;
-  const searchFilter = topicSearchFilter(q);
-  const houseFilter = house ? db`AND s.house = ${house}` : db``;
   const orderBy =
     sort === "most-speeches" ? db`ORDER BY t.speech_count DESC` : db`ORDER BY s.date DESC`;
   return db`
@@ -49,34 +54,21 @@ export async function listTopics({
            count(DISTINCT ts.speaker_id)::int AS speakers
     FROM topics t
     JOIN sittings s ON s.id = t.sitting_id
-     LEFT JOIN topic_speakers ts ON ts.topic_id = t.id AND ts.active
-     WHERE t.section_type IN (SELECT unnest(${types}::text[]))
-     AND t.active
-    ${searchFilter}
-    ${houseFilter}
+    LEFT JOIN topic_speakers ts ON ts.topic_id = t.id AND ts.active
+    WHERE ${topicFilters({ tab, q, house })}
     GROUP BY t.id, s.date, s.house
     ${orderBy}
     LIMIT ${limit + 1} OFFSET ${offset}
   `;
 }
 
-export async function countTopics({
-  tab = "qs",
-  q,
-  house,
-}: { tab?: "qs" | "hearings" | ""; q?: string; house?: string } = {}) {
+export async function countTopics({ tab = "qs", q, house }: TopicFilters = {}) {
   return cached("topics.countTopics", { tab, q, house }, TTL.list, async () => {
-    const types = tab === "hearings" ? HEARING_TYPES : tab === "" ? ALL_TYPES : QS_TYPES;
-    const searchFilter = topicSearchFilter(q);
-    const houseFilter = house ? db`AND s.house = ${house}` : db``;
     const [r] = await db`
     SELECT count(*)::int AS n
     FROM topics t
     JOIN sittings s ON s.id = t.sitting_id
-    WHERE t.section_type IN (SELECT unnest(${types}::text[]))
-    AND t.active
-    ${searchFilter}
-    ${houseFilter}
+    WHERE ${topicFilters({ tab, q, house })}
   `;
     return r.n as number;
   });

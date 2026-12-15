@@ -11,14 +11,16 @@ import {
   type BillStageKind,
   isBillStageKind,
 } from "~/lib/bill-stage";
+import { formatCount } from "~/lib/format";
 import { type House, parseHouse } from "~/lib/house";
 import { fromParam } from "~/lib/navigation";
+import { listPage, pageParam } from "~/lib/route-params";
 import {
   type BillSort,
   countBills,
   countBillsByStage,
   listBills,
-} from "~/lib/queries/bills.server";
+} from "~/lib/server/queries/bills.server";
 
 import type { Route } from "./+types/bills._index";
 
@@ -43,17 +45,16 @@ export async function loader({ request }: Route.LoaderArgs) {
   // A bill counts in a House when it was debated there, so one debated in both
   // shows under each. Counts and stage chips follow the House too.
   const house = parseHouse(url.searchParams.get("house"));
-  const page = Number(url.searchParams.get("page") ?? 1);
+  const page = pageParam(url);
   const [rows, total, allTotal, stageCounts] = await Promise.all([
     listBills({ q, sort, house, status, page, limit: LIMIT }),
     countBills({ q, house, status }),
     status ? countBills({ q, house }) : Promise.resolve(0),
     countBillsByStage({ q, house }),
   ]);
-  const hasMore = rows.length > LIMIT;
-  const totalPages = Math.ceil(total / LIMIT);
+  const { items, hasMore, totalPages } = listPage(rows, LIMIT, total);
   return {
-    bills: rows.slice(0, LIMIT),
+    bills: items,
     q,
     sort,
     house,
@@ -129,7 +130,7 @@ export default function BillsIndex({ loaderData }: Route.ComponentProps) {
         </div>
         <p className="text-sm text-muted">
           Legislative tracker · 13th Parliament · {house && `${house} · `}
-          <span className="tabular-nums">{total.toLocaleString()}</span>{" "}
+          <span className="tabular-nums">{formatCount(total)}</span>{" "}
           {status ? BILL_STAGE_LABELS[status].toLowerCase() : "bills"}
         </p>
       </div>
@@ -147,7 +148,7 @@ export default function BillsIndex({ loaderData }: Route.ComponentProps) {
           variant={status ? "outlined" : "filled"}
           aria-current={status ? undefined : "page"}
         >
-          All bills <span className="tabular-nums opacity-70">{allTotal.toLocaleString()}</span>
+          All bills <span className="tabular-nums opacity-70">{formatCount(allTotal)}</span>
         </ButtonLink>
         {buckets.map((kind) => (
           <ButtonLink
@@ -158,7 +159,9 @@ export default function BillsIndex({ loaderData }: Route.ComponentProps) {
             aria-current={status === kind ? "page" : undefined}
           >
             {BILL_STAGE_LABELS[kind]}{" "}
-            <span className="tabular-nums opacity-70">{stageCounts[kind]?.toLocaleString()}</span>
+            <span className="tabular-nums opacity-70">
+              {stageCounts[kind] !== undefined && formatCount(stageCounts[kind])}
+            </span>
           </ButtonLink>
         ))}
       </div>
@@ -169,7 +172,7 @@ export default function BillsIndex({ loaderData }: Route.ComponentProps) {
             {status ? `No bills ${BILL_STAGE_LABELS[status].toLowerCase()}.` : "No bills found."}
           </p>
         )}
-        {bills.map((b: any) => {
+        {bills.map((b) => {
           const stages: string[] = (b.stages ?? [])
             .filter(Boolean)
             .sort((a: string, z: string) => STAGES_ORDER.indexOf(a) - STAGES_ORDER.indexOf(z));
@@ -217,19 +220,13 @@ export default function BillsIndex({ loaderData }: Route.ComponentProps) {
               <div className="shrink-0 text-right min-w-[60px]">
                 {sort === "most-speeches" ? (
                   <>
-                    <div className="text-sm font-semibold">
-                      {Number(b.speeches ?? 0).toLocaleString()}
-                    </div>
-                    <div className="text-xs" style={{ color: "var(--color-muted)" }}>
-                      speeches
-                    </div>
+                    <div className="text-sm font-semibold">{formatCount(b.speeches ?? 0)}</div>
+                    <div className="text-xs text-muted">speeches</div>
                   </>
                 ) : (
                   <>
                     <div className="text-sm font-semibold">{b.sittings ?? 0}</div>
-                    <div className="text-xs" style={{ color: "var(--color-muted)" }}>
-                      sittings
-                    </div>
+                    <div className="text-xs text-muted">sittings</div>
                   </>
                 )}
               </div>

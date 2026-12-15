@@ -1,5 +1,7 @@
 import { Link } from "react-router";
 
+import { formatCount } from "~/lib/format";
+
 /* A number with a label. With `to`, the whole tile is a link: a quiet "View" at rest;
    on hover it tints, lifts and "View" turns red as the arrow slides in. Phones have no
    hover, so they show the arrow on its own. */
@@ -17,7 +19,7 @@ export function StatTile({
   const body = (
     <>
       <span className="mb-1 block font-serif text-3xl leading-none sm:text-4xl">
-        {Number(value).toLocaleString()}
+        {formatCount(value)}
       </span>
       <span className="text-sm text-muted">{label}</span>
     </>

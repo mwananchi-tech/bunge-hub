@@ -1,5 +1,5 @@
-import { getRedis } from "~/lib/redis.server";
-import { sharedCacheEnabled } from "~/lib/request-context.server";
+import { getRedis } from "~/lib/server/redis.server";
+import { sharedCacheEnabled } from "~/lib/server/request-context.server";
 
 /** Bump to drop every cached entry, e.g. after a query's result shape changes. */
 const CACHE_VERSION = 4;

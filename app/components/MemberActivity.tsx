@@ -7,13 +7,14 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { MemberAvatar } from "~/components/MemberAvatar";
+import { formatCount } from "~/lib/format";
 import { formatMemberName } from "~/lib/member-name";
 import { memberSeat } from "~/lib/member-seat";
 import type {
   MemberActivity as Activity,
   ActivityKind,
   MemberSort,
-} from "~/lib/queries/members.server";
+} from "~/lib/server/queries/members.server";
 
 const KINDS: { id: ActivityKind; label: string; note: string }[] = [
   {
@@ -158,7 +159,7 @@ export function MemberActivity({ activity }: { activity: Activity }) {
                       {seat?.place ?? m.party}
                     </div>
                     <div className="mt-0.5 text-xs tabular-nums text-muted">
-                      {value.toLocaleString()} {unit}
+                      {formatCount(value)} {unit}
                     </div>
                   </div>
                 </li>

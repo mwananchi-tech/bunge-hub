@@ -1,5 +1,5 @@
-import { db } from "~/lib/db.server";
 import { EDGE_TTL, EDGE_TTL_HEADER } from "~/lib/edge-cache";
+import { db } from "~/lib/server/db.server";
 
 const BASE = "https://bunge-hub.mwananchi.tech";
 
@@ -18,10 +18,10 @@ export async function loader() {
 
   const urls = [
     ...STATIC.map((path) => `${BASE}${path}`),
-    ...bills.map((b: any) => `${BASE}/bills/${b.id}`),
-    ...members.map((m: any) => `${BASE}/members/${m.id}`),
-    ...topics.map((t: any) => `${BASE}/topics/${t.id}`),
-    ...sittings.map((s: any) => `${BASE}/sittings/${s.id}`),
+    ...bills.map((b) => `${BASE}/bills/${b.id}`),
+    ...members.map((m) => `${BASE}/members/${m.id}`),
+    ...topics.map((t) => `${BASE}/topics/${t.id}`),
+    ...sittings.map((s) => `${BASE}/sittings/${s.id}`),
   ];
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>

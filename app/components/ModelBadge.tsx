@@ -13,10 +13,7 @@ export function ModelBadge({ model }: Props) {
     .replace(/-instruct$/i, "");
 
   return (
-    <span
-      className="relative group inline-flex items-center gap-1 text-xs mt-2 cursor-default"
-      style={{ color: "var(--color-muted)" }}
-    >
+    <span className="relative group inline-flex items-center gap-1 text-xs mt-2 cursor-default text-muted">
       <svg
         className="w-3 h-3"
         viewBox="0 0 16 16"

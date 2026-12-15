@@ -10,14 +10,16 @@ import { SittingVideoPlayer, formatTimestamp } from "~/components/SittingVideoPl
 import { Breadcrumb } from "~/components/ui/Breadcrumb";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { MarkdownContent } from "~/components/ui/MarkdownContent";
+import { formatCount, formatDate, plural } from "~/lib/format";
 import { memberSeat } from "~/lib/member-seat";
+import { isUuid } from "~/lib/route-params";
 import {
   getSittingById,
   getSittingPreviews,
   getSittingSectionTimestamps,
   getSpeakerMembers,
   resolveLegacySittingSuffix,
-} from "~/lib/queries/sittings.server";
+} from "~/lib/server/queries/sittings.server";
 import {
   type Contributor,
   type SpeakerMap,
@@ -34,8 +36,7 @@ import type { Route } from "./+types/sittings.$id";
 
 export async function loader({ params, request }: Route.LoaderArgs) {
   const routeParam = decodeURIComponent(params.id!);
-  const isUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(routeParam);
-  if (!isUuid) {
+  if (!isUuid(routeParam)) {
     const matches = await resolveLegacySittingSuffix(routeParam);
     if (matches.length > 1) {
       throw data("Sitting route is ambiguous", { status: 409 });
@@ -68,13 +69,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
 
 export function meta({ data }: Route.MetaArgs) {
   const s = data?.sitting;
-  const dateStr = s
-    ? new Date(s.date).toLocaleDateString("en-KE", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
-    : null;
+  const dateStr = s ? formatDate(s.date, "long") : null;
   const title = s ? `${s.house} · ${dateStr} | Bunge Hub` : "Sitting | Bunge Hub";
   const description = s
     ? `${s.house} sitting on ${dateStr}. Full Hansard transcript with bills debated, speaker contributions, and AI-generated summaries.`
@@ -164,14 +159,7 @@ export default function SittingDetail({ loaderData }: Route.ComponentProps) {
             {s.house}
             {s.sessionType && <span className="text-muted"> · {s.sessionType}</span>}
           </h1>
-          <p className="text-base mb-6 text-muted">
-            {new Date(s.date).toLocaleDateString("en-KE", {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
-          </p>
+          <p className="text-base mb-6 text-muted">{formatDate(s.date, "full")}</p>
 
           {/* 1. Video: the IFrame Player API drives seek and reverse
               highlight; the Bunge Hub seal stands in until the stream is
@@ -393,8 +381,7 @@ function ContributorList({
                   />
                 </div>
                 <div className="mt-1 truncate text-xs tabular-nums text-muted">
-                  {c.words.toLocaleString("en-KE")} words · spoke {c.turns}{" "}
-                  {c.turns === 1 ? "time" : "times"}
+                  {formatCount(c.words)} words · spoke {c.turns} {c.turns === 1 ? "time" : "times"}
                   {c.member.party && ` · ${c.member.party}`}
                 </div>
               </div>
@@ -415,7 +402,7 @@ function ContributorList({
 function Stat({ value, label }: { value: number; label: string }) {
   return (
     <div className="bg-bg px-4 py-4">
-      <div className="font-serif text-2xl tabular-nums">{value.toLocaleString("en-KE")}</div>
+      <div className="font-serif text-2xl tabular-nums">{formatCount(value)}</div>
       <div className="mt-0.5 text-xs text-muted">{label}</div>
     </div>
   );
@@ -450,12 +437,12 @@ function TopicChart({ topics, speakers }: { topics: TopicTime[]; speakers: Speak
           return (
             <li
               key={t.label + t.words}
-              title={`${t.label}: ${t.words.toLocaleString("en-KE")} words by ${t.mps} ${t.mps === 1 ? speakers.one : speakers.many}`}
+              title={`${t.label}: ${formatCount(t.words)} words by ${t.mps} ${t.mps === 1 ? speakers.one : speakers.many}`}
             >
               <div className="flex items-baseline justify-between gap-4 text-sm">
                 <span className="min-w-0">{label}</span>
                 <span className="shrink-0 text-xs tabular-nums text-muted">
-                  {t.words.toLocaleString("en-KE")} words · {t.mps}{" "}
+                  {formatCount(t.words)} words · {t.mps}{" "}
                   {t.mps === 1 ? speakers.one : speakers.many}
                 </span>
               </div>
@@ -614,10 +601,7 @@ function SectionBlock({
           }}
         >
           <button onClick={() => setOpen((v) => !v)} className="text-left flex-1 min-w-0">
-            <span
-              className="font-serif text-xl font-medium"
-              style={{ color: "var(--color-accent)" }}
-            >
+            <span className="font-serif text-xl font-medium text-accent">
               {section.sectionType}
             </span>
           </button>
@@ -625,11 +609,7 @@ function SectionBlock({
             {timestamp != null && (
               <TimestampChip ms={timestamp} onSeek={() => video.seek(timestamp)} />
             )}
-            <button
-              onClick={() => setOpen((v) => !v)}
-              className="shrink-0 text-xs"
-              style={{ color: "var(--color-muted)" }}
-            >
+            <button onClick={() => setOpen((v) => !v)} className="shrink-0 text-xs text-muted">
               {open ? "collapse ↑" : "expand ↓"}
             </button>
           </div>
@@ -641,7 +621,7 @@ function SectionBlock({
           {(section.contributions ?? []).length > 0 && (
             <ContributionList contributions={section.contributions} speakerMap={speakerMap} />
           )}
-          {(section.subsections ?? []).map((sub: any, ssi: number) => (
+          {(section.subsections ?? []).map((sub, ssi) => (
             <SubsectionBlock
               key={ssi}
               subsection={sub}
@@ -710,12 +690,8 @@ function SubsectionBlock({
             {timestamp != null && (
               <TimestampChip ms={timestamp} onSeek={() => video.seek(timestamp)} />
             )}
-            <button
-              onClick={() => setOpen((v) => !v)}
-              className="shrink-0 text-xs"
-              style={{ color: "var(--color-muted)" }}
-            >
-              {count} contribution{count !== 1 ? "s" : ""} {open ? "↑" : "↓"}
+            <button onClick={() => setOpen((v) => !v)} className="shrink-0 text-xs text-muted">
+              {plural(count, "contribution", "contributions")} {open ? "↑" : "↓"}
             </button>
           </div>
         </div>
@@ -731,19 +707,19 @@ function ContributionList({
   contributions,
   speakerMap,
 }: {
-  contributions: any[];
+  contributions: Contribution[];
   speakerMap: Record<string, any>;
 }) {
   return (
     <div className="space-y-5">
       {contributions.map((c, ci: number) => (
-        <Contribution key={ci} c={c} speakerMap={speakerMap} />
+        <ContributionRow key={ci} c={c} speakerMap={speakerMap} />
       ))}
     </div>
   );
 }
 
-function Contribution({ c, speakerMap }: { c: Contribution; speakerMap: SpeakerMap }) {
+function ContributionRow({ c, speakerMap }: { c: Contribution; speakerMap: SpeakerMap }) {
   const [expanded, setExpanded] = useState(false);
   const member =
     (c.speakerUrl ? speakerMap[`url:${c.speakerUrl}`] : null) ??
@@ -761,17 +737,15 @@ function Contribution({ c, speakerMap }: { c: Contribution; speakerMap: SpeakerM
             <MemberAvatar
               name={member.name}
               src={member.photo}
-              className="w-9 h-9 rounded-full object-cover"
+              className="w-9 h-9 rounded-full object-cover border border-border"
               fallbackClassName="font-serif text-xs font-medium"
-              style={{ border: "1px solid var(--color-border)" }}
             />
           </Link>
         ) : (
           <MemberAvatar
             name={c.speakerName ?? "Unknown speaker"}
-            className="w-9 h-9 rounded-full object-cover"
+            className="w-9 h-9 rounded-full object-cover border border-border"
             fallbackClassName="font-serif text-xs font-medium"
-            style={{ border: "1px solid var(--color-border)" }}
           />
         )}
       </div>
@@ -783,21 +757,14 @@ function Contribution({ c, speakerMap }: { c: Contribution; speakerMap: SpeakerM
           {member?.id ? (
             <Link
               to={`/members/${member.id}`}
-              className="font-medium text-sm hover:underline"
-              style={{ color: "var(--color-accent)" }}
+              className="font-medium text-sm hover:underline text-accent"
             >
               {c.speakerName}
             </Link>
           ) : (
-            <span className="font-medium text-sm" style={{ color: "var(--color-text)" }}>
-              {c.speakerName}
-            </span>
+            <span className="font-medium text-sm text-text">{c.speakerName}</span>
           )}
-          {c.speakerRole && (
-            <span className="text-xs" style={{ color: "var(--color-muted)" }}>
-              {c.speakerRole}
-            </span>
-          )}
+          {c.speakerRole && <span className="text-xs text-muted">{c.speakerRole}</span>}
           {member?.party && (
             <span
               className="text-xs px-1.5 py-0.5 rounded"
@@ -817,18 +784,14 @@ function Contribution({ c, speakerMap }: { c: Contribution; speakerMap: SpeakerM
           {needsTrunc && !expanded ? content.slice(0, truncLimit) + "…" : content}
         </p>
         {needsTrunc && (
-          <button
-            onClick={() => setExpanded((v) => !v)}
-            className="mt-1 text-xs"
-            style={{ color: "var(--color-accent)" }}
-          >
+          <button onClick={() => setExpanded((v) => !v)} className="mt-1 text-xs text-accent">
             {expanded ? "Show less" : "Read more"}
           </button>
         )}
 
         {/* Procedural notes */}
         {(c.proceduralNotes ?? []).map((n: string, i: number) => (
-          <p key={i} className="text-xs italic mt-1" style={{ color: "var(--color-muted)" }}>
+          <p key={i} className="text-xs italic mt-1 text-muted">
             [{n}]
           </p>
         ))}

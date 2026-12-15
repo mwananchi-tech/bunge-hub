@@ -4,9 +4,10 @@ import { Link } from "react-router";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { SeatChip } from "~/components/SeatChip";
 import { ListSheet } from "~/components/ui/ListSheet";
+import { formatCount, formatDate } from "~/lib/format";
 import { formatMemberName } from "~/lib/member-name";
 import { memberSeat } from "~/lib/member-seat";
-import type { CommitteeMember, CommitteeReport } from "~/lib/queries/committees.server";
+import type { CommitteeMember, CommitteeReport } from "~/lib/server/queries/committees.server";
 
 export type CommitteeTab = "members" | "reports";
 
@@ -230,7 +231,7 @@ function MemberRow({
         </span>
       ) : showSpeeches ? (
         <span className="shrink-0 text-right text-xs text-muted">
-          {m.speeches.toLocaleString()}
+          {formatCount(m.speeches)}
           <br />
           {m.speeches === 1 ? "speech" : "speeches"}
         </span>
@@ -281,9 +282,5 @@ export function ReportList({ reports, empty }: { reports: ReportItem[]; empty?: 
 
 export function reportMonth(d: Date | string | null) {
   if (!d) return "No date";
-  return new Date(d).toLocaleDateString("en-KE", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return formatDate(d, "month");
 }

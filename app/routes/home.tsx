@@ -8,6 +8,7 @@ import { PreviewChips, type PreviewItem } from "~/components/PreviewChips";
 import { ButtonLink, buttonClasses } from "~/components/ui/Button";
 import { InfoTooltip } from "~/components/ui/InfoTooltip";
 import { StatTile } from "~/components/ui/StatTile";
+import { formatCount, formatDate } from "~/lib/format";
 import { houseDotClass } from "~/lib/house";
 import { formatMemberName } from "~/lib/member-name";
 import {
@@ -15,8 +16,8 @@ import {
   getRecentBills,
   getRecentTopics,
   getTopMembersByHouse,
-} from "~/lib/queries/home.server";
-import { listSittings } from "~/lib/queries/sittings.server";
+} from "~/lib/server/queries/home.server";
+import { listSittings } from "~/lib/server/queries/sittings.server";
 import { resolveSourceUrl } from "~/lib/source-urls";
 import { youtubeThumbnail } from "~/lib/youtube";
 
@@ -171,8 +172,7 @@ function RecentlyDiscussed({ bills, topics }: { bills: RecentItem[]; topics: Rec
               {item.name ?? item.title}
             </Link>
             <div className="mt-1 text-sm text-muted">
-              {formatDate(item.date, { day: "numeric", month: "short", year: "numeric" })} ·{" "}
-              {item.house}
+              {formatDate(item.date)} · {item.house}
             </div>
           </li>
         ))}
@@ -213,10 +213,6 @@ function SectionTabs<T extends string>({
   );
 }
 
-function formatDate(date: string | Date, options: Intl.DateTimeFormatOptions) {
-  return new Date(date).toLocaleDateString("en-KE", options);
-}
-
 function SectionHeader({
   title,
   href,
@@ -255,7 +251,7 @@ function LatestSittingCard({ s }: { s: LatestSitting }) {
             href={s.youtubeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`Watch the ${s.house} sitting of ${formatDate(s.date, { day: "numeric", month: "long", year: "numeric" })} on YouTube`}
+            aria-label={`Watch the ${s.house} sitting of ${formatDate(s.date, "long")} on YouTube`}
             className="group relative block aspect-video overflow-hidden rounded-lg bg-surface"
           >
             <img
@@ -283,14 +279,7 @@ function LatestSittingCard({ s }: { s: LatestSitting }) {
             {s.house}
             {s.sessionType && <span className="font-medium text-muted"> · {s.sessionType}</span>}
           </h3>
-          <p className="mt-1 mb-3 text-sm text-muted">
-            {formatDate(s.date, {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
-          </p>
+          <p className="mt-1 mb-3 text-sm text-muted">{formatDate(s.date, "full")}</p>
           <div className="space-y-2">
             <PreviewChips
               title="Bills"
@@ -402,7 +391,7 @@ function MostActive({ mps, senators }: { mps: HomeMember[]; senators: HomeMember
               </span>
             </div>
             <span className="shrink-0 text-sm text-muted">
-              {Number(m.speeches).toLocaleString()}
+              {formatCount(m.speeches)}
               <span className="hidden sm:inline"> speeches</span>
             </span>
           </li>

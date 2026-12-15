@@ -1,6 +1,6 @@
-import { TTL, cached } from "~/lib/cache.server";
-import { db } from "~/lib/db.server";
-import { listMembers } from "~/lib/queries/members.server";
+import { TTL, cached } from "~/lib/server/cache.server";
+import { db } from "~/lib/server/db.server";
+import { listMembers } from "~/lib/server/queries/members.server";
 
 export async function getHomeStats() {
   return cached("home.getHomeStats", null, TTL.list, async () => {
