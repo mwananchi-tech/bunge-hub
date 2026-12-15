@@ -2,14 +2,17 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { reportMonth } from "~/components/CommitteeSheet";
+import { ModelBadge } from "~/components/ModelBadge";
 import { Button } from "~/components/ui/Button";
+import { MarkdownContent } from "~/components/ui/MarkdownContent";
 import type { BillReport } from "~/lib/server/queries/bills.server";
 
 const INITIAL = 4;
 
 /**
  * "Committee reports": the reports Parliament's committees published about
- * this bill, each linking to its PDF and to the committee. Renders nothing
+ * this bill, each linking to its PDF and to the committee, with msingi's
+ * summary of what the committee found where there is one. Renders nothing
  * when there are none.
  */
 export function BillReports({ reports }: { reports: BillReport[] }) {
@@ -40,6 +43,7 @@ export function BillReports({ reports }: { reports: BillReport[] }) {
               </Link>{" "}
               · <span className="tabular-nums">{reportMonth(r.uploadedMonth)}</span> · PDF
             </p>
+            {r.summary && <ReportSummary summary={r.summary} model={r.summaryModel} />}
           </li>
         ))}
       </ul>
@@ -49,5 +53,23 @@ export function BillReports({ reports }: { reports: BillReport[] }) {
         </Button>
       )}
     </section>
+  );
+}
+
+/** A report's summary, folded away until asked for: each one runs to a few paragraphs. */
+function ReportSummary({ summary, model }: { summary: string; model: string | null }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-2">
+      <Button variant="text" size="sm" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {open ? "Hide summary" : "What the committee found"}
+      </Button>
+      {open && (
+        <div className="mt-2">
+          <MarkdownContent content={summary} className="text-sm" />
+          <ModelBadge model={model} />
+        </div>
+      )}
+    </div>
   );
 }

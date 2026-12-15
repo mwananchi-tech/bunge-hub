@@ -10,7 +10,7 @@ Bunge Hub shows what was said in Parliament, structured automatically from the H
 
 - [Members](https://bunge-hub.mwananchi.tech/members): every MP and Senator, with their speeches, the bills they moved, their committees and a daily activity grid
 - [Members by county](https://bunge-hub.mwananchi.tech/members/map): who represents each county, on a map
-- [Bills](https://bunge-hub.mwananchi.tech/bills): every bill debated, where it stands (from Mzalendo's bills tracker), each debate on it, the committee reports about it, and a link to the bill's text; filter by House and stage
+- [Bills](https://bunge-hub.mwananchi.tech/bills): every bill debated, where it stands (from Mzalendo's bills tracker), each debate on it, the committee reports about it with a summary of each committee's findings and recommendation, and a link to the bill's text; filter by House and stage
 - [Topics](https://bunge-hub.mwananchi.tech/topics): questions, statements, motions and other matters raised in either House
 - [Sittings](https://bunge-hub.mwananchi.tech/sittings): the full transcript of each sitting, with Parliament's video where there is one
 - [Committees](https://bunge-hub.mwananchi.tech/committees): who sits on each committee and the reports it has published

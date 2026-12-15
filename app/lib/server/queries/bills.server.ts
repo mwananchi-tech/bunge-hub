@@ -226,6 +226,9 @@ export type BillReport = {
   uploadedMonth: Date | null;
   committeeId: string;
   committeeName: string;
+  /** msingi's AI summary of the report, read by OCR when it is a scan (#223). */
+  summary: string | null;
+  summaryModel: string | null;
 };
 
 /**
@@ -235,7 +238,8 @@ export type BillReport = {
 export async function getBillReports(billId: string) {
   return db<BillReport[]>`
     SELECT r.id, r.title, r.url, r.uploaded_month,
-           c.id AS committee_id, c.name AS committee_name
+           c.id AS committee_id, c.name AS committee_name,
+           r.summary, r.summary_model
     FROM committee_reports r
     JOIN committees c ON c.id = r.committee_id
     WHERE r.bill_id = ${billId} AND r.active

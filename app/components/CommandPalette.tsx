@@ -14,12 +14,13 @@ type ResultType = SearchResult["type"];
 type Tab = "all" | ResultType;
 
 /** Fixed order for the tabs and for the groups under "All". */
-const TYPES: ResultType[] = ["member", "bill", "topic"];
+const TYPES: ResultType[] = ["member", "bill", "topic", "report"];
 
 const TYPE_LABELS: Record<ResultType, string> = {
   member: "Members",
   bill: "Bills",
   topic: "Topics",
+  report: "Reports",
 };
 
 /** Under "All", each group shows this many, then "Show all" opens its tab. */
