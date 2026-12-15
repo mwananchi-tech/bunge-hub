@@ -13,6 +13,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
+import { BillReports } from "~/components/BillReports";
 import { BillStageBadge, formatStageDate } from "~/components/BillStageBadge";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
@@ -30,6 +31,7 @@ import {
   type BillJourneySpeaker,
   getBill,
   getBillJourney,
+  getBillReports,
 } from "~/lib/queries/bills.server";
 import { getBillNews } from "~/lib/queries/news.server";
 import { resolveSourceUrl, sourceHost } from "~/lib/source-urls";
@@ -50,10 +52,14 @@ const STAGE_COLORS: Record<string, string> = {
 export async function loader({ params, request }: Route.LoaderArgs) {
   const bill = await getBill(params.id!);
   if (!bill) throw data("Bill not found", { status: 404 });
-  const [journey, news] = await Promise.all([getBillJourney(params.id!), getBillNews(params.id!)]);
+  const [journey, news, reports] = await Promise.all([
+    getBillJourney(params.id!),
+    getBillNews(params.id!),
+    getBillReports(params.id!),
+  ]);
   const from = getFromParam(new URL(request.url), "/bills");
   const trail = await breadcrumbTrail(from, { label: "Bills", to: from });
-  return { bill, journey, news, trail };
+  return { bill, journey, news, reports, trail };
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -166,7 +172,7 @@ function buildFlow(journey: BillJourneyItem[]): { nodes: BillNode[]; edges: Edge
 }
 
 export default function BillDetail({ loaderData }: Route.ComponentProps) {
-  const { bill, journey, news, trail } = loaderData;
+  const { bill, journey, news, reports, trail } = loaderData;
   const resolvedTheme = useResolvedTheme();
   const [selected, setSelected] = useState<BillJourneyItem | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -359,6 +365,8 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
       </div>
 
       <NewsCoverage stories={news} />
+
+      <BillReports reports={reports} />
 
       {journey.length === 0 ? (
         <p style={{ color: "var(--color-muted)" }}>No journey data yet.</p>
