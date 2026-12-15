@@ -3,7 +3,7 @@ import { TTL, cached } from "~/lib/server/cache.server";
 import { db } from "~/lib/server/db.server";
 
 export type SearchResult = {
-  type: "member" | "bill" | "topic";
+  type: "member" | "bill" | "topic" | "report";
   id: string;
   title: string;
   subtitle: string;
@@ -38,7 +38,11 @@ async function runSearch(query: string, perType: number): Promise<SearchResult[]
   //   nearly every summary. A query of only stopwords ("the") skips the summary side,
   //   since 'simple' keeps stopwords and would match everything.
   // - Topics: the same, on the title and the AI summary.
-  // All three branches produce the same column shape. A result whose name or title
+  // - Reports: committee reports about a bill, on the title and msingi's AI summary of
+  //   the report (#223). A result opens the bill's page, which shows the summary. Only
+  //   a few hundred reports have a summary, so the summary vector is computed here
+  //   rather than stored and indexed like the bills' and topics'.
+  // All four branches produce the same column shape. A result whose name or title
   // matches (tier 0) comes before one only its summary matches (tier 1); within a
   // tier, bills and topics are newest first (last debate date, sitting date), with
   // score breaking ties. Members have no date and stay ordered by score. Summary-only
@@ -126,6 +130,33 @@ async function runSearch(query: string, perType: number): Promise<SearchResult[]
          OR (numnode(websearch_to_tsquery('english', ${query})) > 0
              AND t.summary_search_vector @@ websearch_to_tsquery('simple', ${query}))
          OR t.title ILIKE ${"%" + query + "%"})
+
+      UNION ALL
+
+      SELECT 'report',
+             r.id::text,
+             r.title,
+             c.name || coalesce(' · ' || to_char(r.uploaded_month, 'Mon YYYY'), ''),
+             '/bills/' || r.bill_id::text,
+             (ts_rank(to_tsvector('english', r.title), websearch_to_tsquery('english', ${query}))
+               + 0.4 * ts_rank(to_tsvector('simple', coalesce(r.summary, '')),
+                               websearch_to_tsquery('simple', ${query})))::float,
+             r.uploaded_month::date,
+             CASE
+               WHEN to_tsvector('english', r.title) @@ websearch_to_tsquery('english', ${query})
+                 OR r.title ILIKE ${"%" + query + "%"}
+               THEN 0 ELSE 1
+             END,
+             r.summary
+      FROM committee_reports r
+      JOIN committees c ON c.id = r.committee_id
+      WHERE r.active
+        AND r.bill_id IS NOT NULL
+        AND (to_tsvector('english', r.title) @@ websearch_to_tsquery('english', ${query})
+         OR (numnode(websearch_to_tsquery('english', ${query})) > 0
+             AND to_tsvector('simple', coalesce(r.summary, ''))
+                 @@ websearch_to_tsquery('simple', ${query}))
+         OR r.title ILIKE ${"%" + query + "%"})
     )
     SELECT type, id, title, subtitle, url_path, score, total,
            CASE WHEN tier = 1 THEN
