@@ -1,6 +1,6 @@
-import { TTL, cached } from "~/lib/cache.server";
-import { db } from "~/lib/db.server";
 import { MATCH_END, MATCH_START } from "~/lib/search-snippet";
+import { TTL, cached } from "~/lib/server/cache.server";
+import { db } from "~/lib/server/db.server";
 
 export type SearchResult = {
   type: "member" | "bill" | "topic";

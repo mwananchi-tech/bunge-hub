@@ -9,7 +9,7 @@
  * browsers always revalidate.
  *
  * msingi writes in scheduled batches, a few times a day at most (see TTL in
- * cache.server.ts), so pages can be held for a while.
+ * server/cache.server.ts), so pages can be held for a while.
  */
 export const EDGE_TTL_HEADER = "X-Edge-Cache-TTL";
 

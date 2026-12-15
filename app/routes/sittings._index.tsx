@@ -5,8 +5,10 @@ import { ParliamentInfo } from "~/components/ParliamentInfo";
 import { PreviewChips, type PreviewItem } from "~/components/PreviewChips";
 import { Button, ButtonLink, buttonClasses } from "~/components/ui/Button";
 import { Pagination } from "~/components/ui/Pagination";
+import { formatDate } from "~/lib/format";
 import { houseDotClass } from "~/lib/house";
-import { countSittings, listSittings } from "~/lib/queries/sittings.server";
+import { listPage, pageParam } from "~/lib/route-params";
+import { countSittings, listSittings } from "~/lib/server/queries/sittings.server";
 import { isFromParliament, resolveSourceUrl, sourceHost } from "~/lib/source-urls";
 import { youtubeThumbnail } from "~/lib/youtube";
 
@@ -36,18 +38,17 @@ type SittingListItem = {
 export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const house = url.searchParams.get("house") ?? undefined;
-  const year = url.searchParams.get("year") ? Number(url.searchParams.get("year")) : undefined;
-  const page = Number(url.searchParams.get("page") ?? 1);
+  const year = Number(url.searchParams.get("year")) || undefined;
+  const page = pageParam(url);
 
   const [rows, total] = await Promise.all([
     listSittings({ house, year, page, limit: LIMIT }),
     countSittings({ house, year }),
   ]);
 
-  const hasMore = rows.length > LIMIT;
-  const totalPages = Math.ceil(total / LIMIT);
+  const { items, hasMore, totalPages } = listPage(rows, LIMIT, total);
   return {
-    sittings: rows.slice(0, LIMIT),
+    sittings: items,
     house,
     year,
     page,
@@ -77,15 +78,6 @@ const HOUSES = [
   { value: "Joint Sitting", label: "Joint Sitting" },
 ];
 
-function formatDate(date: string | Date) {
-  return new Date(date).toLocaleDateString("en-KE", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
-
 function FilterRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -102,7 +94,7 @@ function SittingThumbnail({ s }: { s: SittingListItem }) {
         href={s.youtubeUrl}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={`Watch the ${s.house} sitting of ${formatDate(s.date)} on YouTube`}
+        aria-label={`Watch the ${s.house} sitting of ${formatDate(s.date, "full")} on YouTube`}
         className="group relative block aspect-video overflow-hidden rounded-lg bg-surface"
       >
         <img
@@ -216,7 +208,7 @@ export default function SittingsIndex({ loaderData }: Route.ComponentProps) {
                     <span className="font-medium text-muted"> · {s.sessionType}</span>
                   )}
                 </h2>
-                <p className="mt-1 mb-3 text-sm text-muted">{formatDate(s.date)}</p>
+                <p className="mt-1 mb-3 text-sm text-muted">{formatDate(s.date, "full")}</p>
 
                 {s.summary && (
                   <p className="mb-3 max-w-2xl text-xs leading-relaxed text-muted line-clamp-2">

@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 
 import { CountyMap } from "~/components/CountyMap";
-import { listMembersWithCounty } from "~/lib/queries/members.server";
+import { listMembersWithCounty } from "~/lib/server/queries/members.server";
 
 import type { Route } from "./+types/members.map";
 

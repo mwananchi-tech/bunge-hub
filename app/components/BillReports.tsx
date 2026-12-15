@@ -3,7 +3,7 @@ import { Link } from "react-router";
 
 import { reportMonth } from "~/components/CommitteeSheet";
 import { Button } from "~/components/ui/Button";
-import type { BillReport } from "~/lib/queries/bills.server";
+import type { BillReport } from "~/lib/server/queries/bills.server";
 
 const INITIAL = 4;
 

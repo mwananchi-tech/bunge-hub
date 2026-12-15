@@ -1,6 +1,6 @@
 import type { BillStageKind, BillStageStep } from "~/lib/bill-stage";
-import { TTL, cached } from "~/lib/cache.server";
-import { db } from "~/lib/db.server";
+import { TTL, cached } from "~/lib/server/cache.server";
+import { db } from "~/lib/server/db.server";
 
 export type BillSort = "recent" | "most-debated" | "most-speeches" | "name";
 
@@ -70,9 +70,6 @@ export async function listBills({
   limit?: number;
 } = {}) {
   const offset = (page - 1) * limit;
-  const searchFilter = billSearchFilter(q);
-  const houseFilter = house ? db`AND bm.house = ${house}` : db``;
-  const statusFilter = status ? db`AND b.stage_kind = ${status}` : db``;
   const orderBy =
     sort === "most-debated"
       ? db`ORDER BY count(DISTINCT bm.sitting_id) DESC NULLS LAST, b.name`
@@ -89,55 +86,31 @@ export async function listBills({
            max(bm.date)                                    AS last_activity,
            array_agg(DISTINCT bm.stage)
              FILTER (WHERE bm.stage IS NOT NULL)           AS stages
-    FROM bills b
-    -- A bill no transcript debates any more (a heading misread as a bill, or
-    -- one only older re-ingests named) stays out of lists and counts. Its
-    -- page still opens from a link.
-    JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
-    WHERE TRUE
-    ${searchFilter}
-    ${houseFilter}
-    ${statusFilter}
+    ${debatedBills()}
+    WHERE TRUE ${billFilters({ q, house, status })}
     GROUP BY b.id
     ${orderBy}
     LIMIT ${limit + 1} OFFSET ${offset}
   `;
 }
 
-export async function countBills({
-  q,
-  house,
-  status,
-}: { q?: string; house?: string; status?: BillStageKind } = {}) {
-  const searchFilter = billSearchFilter(q);
-  const houseFilter = house ? db`AND bm.house = ${house}` : db``;
-  const statusFilter = status ? db`AND b.stage_kind = ${status}` : db``;
+export async function countBills(filters: BillFilters = {}) {
   const [r] = await db`
     SELECT count(DISTINCT b.id)::int AS n
-    FROM bills b
-    -- A bill no transcript debates any more (a heading misread as a bill, or
-    -- one only older re-ingests named) stays out of lists and counts. Its
-    -- page still opens from a link.
-    JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
-    WHERE TRUE ${searchFilter} ${houseFilter} ${statusFilter}
+    ${debatedBills()}
+    WHERE TRUE ${billFilters(filters)}
   `;
   return r.n as number;
 }
 
 /** How many bills fall in each stage bucket, for the filter row. */
-export async function countBillsByStage({ q, house }: { q?: string; house?: string } = {}): Promise<
+export async function countBillsByStage({ q, house }: Omit<BillFilters, "status"> = {}): Promise<
   Partial<Record<BillStageKind, number>>
 > {
-  const searchFilter = billSearchFilter(q);
-  const houseFilter = house ? db`AND bm.house = ${house}` : db``;
   const rows = await db<{ stageKind: BillStageKind | null; n: number }[]>`
     SELECT b.stage_kind, count(DISTINCT b.id)::int AS n
-    FROM bills b
-    -- A bill no transcript debates any more (a heading misread as a bill, or
-    -- one only older re-ingests named) stays out of lists and counts. Its
-    -- page still opens from a link.
-    JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active
-    WHERE b.stage_kind IS NOT NULL ${searchFilter} ${houseFilter}
+    ${debatedBills()}
+    WHERE b.stage_kind IS NOT NULL ${billFilters({ q, house })}
     GROUP BY b.stage_kind
   `;
   const counts: Partial<Record<BillStageKind, number>> = {};
@@ -147,13 +120,27 @@ export async function countBillsByStage({ q, house }: { q?: string; house?: stri
   return counts;
 }
 
-/** A bill matches `q` by its name, or by its AI summary (unstemmed, see search.server.ts). */
-function billSearchFilter(q?: string) {
-  return q
+type BillFilters = { q?: string; house?: string; status?: BillStageKind };
+
+/** Bills joined to the sittings that debate them. A bill no transcript debates
+ *  any more (a heading misread as a bill, or one only older re-ingests named)
+ *  stays out of lists and counts; its page still opens from a link. */
+const debatedBills = () => db`
+    FROM bills b
+    JOIN bill_mentions bm ON bm.bill_id = b.id AND bm.active`;
+
+/** The WHERE conditions a bill list and its counts share. A bill matches `q`
+ *  by its name, or by its AI summary (unstemmed, see search.server.ts), and
+ *  counts in a House when it was debated there. */
+function billFilters({ q, house, status }: BillFilters) {
+  const search = q
     ? db`AND (b.name ILIKE ${`%${q}%`}
            OR (numnode(websearch_to_tsquery('english', ${q})) > 0
                AND b.summary_search_vector @@ websearch_to_tsquery('simple', ${q})))`
     : db``;
+  const inHouse = house ? db`AND bm.house = ${house}` : db``;
+  const atStage = status ? db`AND b.stage_kind = ${status}` : db``;
+  return db`${search} ${inHouse} ${atStage}`;
 }
 
 export async function getBill(id: string) {

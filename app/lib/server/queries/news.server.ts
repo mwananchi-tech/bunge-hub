@@ -1,4 +1,4 @@
-import { db } from "~/lib/db.server";
+import { db } from "~/lib/server/db.server";
 
 /** A news story linked to a bill or topic by msingi's news target. */
 export interface NewsStory {

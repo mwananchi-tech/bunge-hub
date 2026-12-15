@@ -54,11 +54,7 @@ export function Pagination({ page, hasMore, totalPages, searchStr = "" }: Props)
       {pages ? (
         pages.map((p, i) =>
           p === "…" ? (
-            <span
-              key={`dots-${i}`}
-              className="px-1 text-sm"
-              style={{ color: "var(--color-muted)" }}
-            >
+            <span key={`dots-${i}`} className="px-1 text-sm text-muted">
               …
             </span>
           ) : (
@@ -74,9 +70,7 @@ export function Pagination({ page, hasMore, totalPages, searchStr = "" }: Props)
           )
         )
       ) : (
-        <span className="px-3 py-1.5 text-sm tabular-nums" style={{ color: "var(--color-muted)" }}>
-          Page {page}
-        </span>
+        <span className="px-3 py-1.5 text-sm tabular-nums text-muted">Page {page}</span>
       )}
 
       {/* Next */}

@@ -1,11 +1,18 @@
-import { TTL, cached } from "~/lib/cache.server";
-import { db } from "~/lib/db.server";
+import { TTL, cached } from "~/lib/server/cache.server";
+import { db } from "~/lib/server/db.server";
 
-export async function countSittings({ house, year }: { house?: string; year?: number } = {}) {
-  const houseFilter = house ? db`AND house = ${house}` : db``;
-  const yearFilter = year ? db`AND EXTRACT(YEAR FROM date) = ${year}` : db``;
+type SittingFilters = { house?: string; year?: number };
+
+/** The WHERE conditions the sittings list and its count share. */
+function sittingFilters({ house, year }: SittingFilters) {
+  const inHouse = house ? db`AND s.house = ${house}` : db``;
+  const inYear = year ? db`AND EXTRACT(YEAR FROM s.date) = ${year}` : db``;
+  return db`${inHouse} ${inYear}`;
+}
+
+export async function countSittings(filters: SittingFilters = {}) {
   const [r] =
-    await db`SELECT count(*)::int AS n FROM sittings WHERE TRUE ${houseFilter} ${yearFilter}`;
+    await db`SELECT count(*)::int AS n FROM sittings s WHERE TRUE ${sittingFilters(filters)}`;
   return r.n as number;
 }
 
@@ -14,10 +21,8 @@ export async function listSittings({
   year,
   page = 1,
   limit = 40,
-}: { house?: string; year?: number; page?: number; limit?: number } = {}) {
+}: SittingFilters & { page?: number; limit?: number } = {}) {
   const offset = (page - 1) * limit;
-  const houseFilter = house ? db`AND s.house = ${house}` : db``;
-  const yearFilter = year ? db`AND EXTRACT(YEAR FROM s.date) = ${year}` : db``;
   return db`
     SELECT s.id, s.url, s.date, s.house, s.session_type, s.source,
            -- The list clamps the summary to two lines; send only the start of it.
@@ -68,9 +73,7 @@ export async function listSittings({
       ORDER BY (ss.source_url = s.url) DESC, ss.last_seen_at DESC, ss.id
       LIMIT 1
     ) source ON TRUE
-    WHERE TRUE
-    ${houseFilter}
-    ${yearFilter}
+    WHERE TRUE ${sittingFilters({ house, year })}
     ORDER BY s.date DESC
     LIMIT ${limit + 1} OFFSET ${offset}
   `;

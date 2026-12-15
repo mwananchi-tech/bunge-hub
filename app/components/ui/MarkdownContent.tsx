@@ -31,8 +31,7 @@ export function MarkdownContent({ content, className = "" }: Props) {
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="underline"
-              style={{ color: "var(--color-accent)" }}
+              className="underline text-accent"
             >
               {children}
             </a>

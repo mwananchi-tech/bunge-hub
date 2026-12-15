@@ -85,12 +85,7 @@ export function Nav() {
             className="flex items-center gap-2 shrink-0 lg:absolute lg:left-8 lg:top-0 lg:h-14"
           >
             <img src="/logo.png" alt="Bunge Hub" className="w-7 h-7 rounded-full" />
-            <span
-              className="font-serif text-lg font-semibold"
-              style={{ color: "var(--color-accent)" }}
-            >
-              Bunge Hub
-            </span>
+            <span className="font-serif text-lg font-semibold text-accent">Bunge Hub</span>
           </Link>
 
           <div className="page-frame flex-1 h-14 flex items-center gap-8">
@@ -140,10 +135,7 @@ export function Nav() {
                   />
                 </svg>
                 <span className="hidden md:inline">Search</span>
-                <kbd
-                  className="hidden md:inline text-xs px-1 rounded"
-                  style={{ border: "1px solid var(--color-border)" }}
-                >
+                <kbd className="hidden md:inline text-xs px-1 rounded border border-border">
                   {shortcutLabel}
                 </kbd>
               </button>

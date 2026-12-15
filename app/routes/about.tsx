@@ -26,7 +26,7 @@ export default function About() {
             h1: ({ children }) => (
               <div className="mb-12">
                 <h1 className="font-serif text-4xl font-light mb-2">{children}</h1>
-                <p className="text-base" style={{ color: "var(--color-muted)" }}>
+                <p className="text-base text-muted">
                   Kenya&apos;s parliamentary record, open and queryable.
                 </p>
               </div>
@@ -37,21 +37,11 @@ export default function About() {
             ),
             // Wrap each section's content in muted colour
             p: ({ children }) => (
-              <p className="text-sm leading-relaxed mb-3" style={{ color: "var(--color-muted)" }}>
-                {children}
-              </p>
+              <p className="text-sm leading-relaxed mb-3 text-muted">{children}</p>
             ),
-            ul: ({ children }) => (
-              <ul className="space-y-3 mb-4 text-sm" style={{ color: "var(--color-muted)" }}>
-                {children}
-              </ul>
-            ),
+            ul: ({ children }) => <ul className="space-y-3 mb-4 text-sm text-muted">{children}</ul>,
             li: ({ children }) => <li>{children}</li>,
-            strong: ({ children }) => (
-              <strong className="font-medium" style={{ color: "var(--color-text)" }}>
-                {children}
-              </strong>
-            ),
+            strong: ({ children }) => <strong className="font-medium text-text">{children}</strong>,
             em: ({ children }) => <em className="italic">{children}</em>,
             a: ({ href, children }) => {
               const isGithub = href?.includes("github.com/mwananchi-tech/bunge-hub/issues");
@@ -61,8 +51,7 @@ export default function About() {
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="underline"
-                    style={{ color: "var(--color-accent)" }}
+                    className="underline text-accent"
                   >
                     {children}
                   </a>
@@ -74,8 +63,7 @@ export default function About() {
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="underline"
-                  style={{ color: "var(--color-accent)" }}
+                  className="underline text-accent"
                 >
                   {children}
                 </a>
@@ -115,8 +103,7 @@ export default function About() {
             href="https://github.com/mwananchi-tech/bunge-hub/issues/new/choose"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded text-sm"
-            style={{ backgroundColor: "var(--color-accent)", color: "white" }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded text-sm bg-accent text-white"
           >
             Report an issue
           </a>

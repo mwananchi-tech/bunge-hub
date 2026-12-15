@@ -20,7 +20,7 @@ Follow [Local development](README.md#local-development) in the README: start Pos
 1. Branch from `main` with a short descriptive name (`fix/…`, `feat/…`, `docs/…`). Coding agents should do this in a git worktree of their own, next to the main checkout; see [Use a git worktree for each task](AGENTS.md#use-a-git-worktree-for-each-task).
 2. Keep the change focused. One concern per PR is easier to review and to revert.
 3. Follow the house rules in [AGENTS.md](AGENTS.md):
-   - data comes from route loaders, and database access lives only in `app/lib/queries/*.server.ts`, behind the cache;
+   - data comes from route loaders, and database access lives only in `app/lib/server/queries/*.server.ts`, behind the cache;
    - tabs and filters live in the URL;
    - use the design tokens and shared components (`Button`, `ModelBadge`, `MemberAvatar`) rather than one-off styles;
    - never hand-edit `app/types/generated/`; run `make sync-types`;

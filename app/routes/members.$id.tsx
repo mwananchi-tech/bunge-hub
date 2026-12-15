@@ -11,15 +11,17 @@ import { FilterChip } from "~/components/ui/FilterSheet";
 import { InfoTooltip } from "~/components/ui/InfoTooltip";
 import { ListSheet } from "~/components/ui/ListSheet";
 import { committeeShortName, committeeTitle } from "~/lib/committee-name";
+import { formatCount, formatDate, plural, todayInKenya } from "~/lib/format";
 import { formatMemberName } from "~/lib/member-name";
 import { type SeatKind, memberSeat } from "~/lib/member-seat";
 import { getFromParam } from "~/lib/navigation";
+import { isUuid } from "~/lib/route-params";
 import {
   getCommittee,
   getCommitteeMembers,
   getCommitteeReports,
   getMemberCommittees,
-} from "~/lib/queries/committees.server";
+} from "~/lib/server/queries/committees.server";
 import {
   getHouseSittingCount,
   getMemberActivityByDay,
@@ -32,12 +34,11 @@ import {
   getMemberTopicSections,
   getMemberTopics,
   resolveLegacyMemberSlug,
-} from "~/lib/queries/members.server";
+} from "~/lib/server/queries/members.server";
 import { TOPIC_TYPES, topicTypeByKey } from "~/lib/topic-types";
 
 import type { Route } from "./+types/members.$id";
 
-const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /** Rows shown on the page under each list; the rest open in a pop-up. */
 const PREVIEW = 3;
 /** Rows the pop-up shows at first, and adds with each "Show more". */
@@ -64,8 +65,7 @@ function matchesPattern(value: string, pattern: string) {
 export async function loader({ params, request }: Route.LoaderArgs) {
   const routeParam = decodeURIComponent(params.id!);
   const url = new URL(request.url);
-  const isUuid = UUID.test(routeParam);
-  if (!isUuid) {
+  if (!isUuid(routeParam)) {
     const matches = await resolveLegacyMemberSlug(routeParam);
     if (matches.length > 1) throw data("Member route is ambiguous", { status: 409 });
     if (matches.length === 1) throw redirect(`/members/${matches[0]}${url.search}`, 308);
@@ -118,7 +118,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
         ? getMemberBills(member.id, { limit: show, q })
         : null,
     getMemberCommittees(member.id),
-    committeeId && UUID.test(committeeId) ? loadCommittee(committeeId) : null,
+    isUuid(committeeId) ? loadCommittee(committeeId) : null,
   ]);
 
   // Topics counted once each (name variants and duplicate pages collapsed), split by kind.
@@ -155,7 +155,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
           : null;
 
   // Today in Nairobi, as YYYY-MM-DD, so the grid ends on the right day.
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
+  const today = todayInKenya();
 
   return {
     member,
@@ -326,13 +326,7 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
                 {standingLabel(m.standingEnd)}
               </span>
               {m.standingEndedOn && (
-                <span className="text-muted">
-                  {new Date(m.standingEndedOn).toLocaleDateString("en-KE", {
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                  })}
-                </span>
+                <span className="text-muted">{formatDate(m.standingEndedOn, "long")}</span>
               )}
               {m.standingSourceUrl && (
                 <a
@@ -470,7 +464,7 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
             <>
               {displayName} spoke in{" "}
               <strong className="font-semibold">
-                {sittingsAttended.toLocaleString()} of {houseSittings.toLocaleString()} sittings
+                {formatCount(sittingsAttended)} of {formatCount(houseSittings)} sittings
               </strong>
               .{" "}
             </>
@@ -521,7 +515,7 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
 
       {sheet && (
         <ListSheet
-          title={`${LIST_LABELS[sheet.list]} · ${(sheet.list === "topics" ? topicCount : sheet.list === "bills" ? billCount : sponsoredCount).toLocaleString()}`}
+          title={`${LIST_LABELS[sheet.list]} · ${formatCount(sheet.list === "topics" ? topicCount : sheet.list === "bills" ? billCount : sponsoredCount)}`}
           subtitle={`${displayName}, newest first`}
           onClose={closeSheet}
           controls={
@@ -554,7 +548,7 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
                         })
                       }
                     >
-                      {t.label} <span className="ml-1 opacity-70">{t.count.toLocaleString()}</span>
+                      {t.label} <span className="ml-1 opacity-70">{formatCount(t.count)}</span>
                     </FilterChip>
                   ))}
                 </div>
@@ -565,8 +559,8 @@ export default function MemberProfile({ loaderData }: Route.ComponentProps) {
             <>
               <span>
                 {sheet.total === null
-                  ? `Showing ${sheet.rows.length.toLocaleString()}${sheet.hasMore ? "" : " found"}`
-                  : `Showing ${sheet.rows.length.toLocaleString()} of ${sheet.total.toLocaleString()}`}
+                  ? `Showing ${formatCount(sheet.rows.length)}${sheet.hasMore ? "" : " found"}`
+                  : `Showing ${formatCount(sheet.rows.length)} of ${formatCount(sheet.total)}`}
               </span>
               {sheet.hasMore && (
                 <ButtonLink
@@ -746,7 +740,7 @@ function ListPreview({
   return (
     <div className="mt-6">
       <h3 className={EYEBROW}>
-        {label} · {count.toLocaleString()}
+        {label} · {formatCount(count)}
       </h3>
       <div className="mt-2 divide-y divide-border">{children}</div>
       {count > PREVIEW && (
@@ -843,7 +837,7 @@ function TopicRow({ t, to }: { t: TopicItem; to: string }) {
     <Row
       to={to}
       title={t.title}
-      meta={[t.sectionType, fmt(t.date), t.house]}
+      meta={[t.sectionType, formatDate(t.date), t.house]}
       count={t.speechCount}
     />
   );
@@ -857,7 +851,7 @@ function BillRow({ b, to }: { b: BillItem; to: string }) {
       meta={[
         b.billNumber,
         b.stages?.filter(Boolean).join(", "),
-        `${fmt(b.firstSeen)}${b.firstSeen !== b.lastSeen ? ` – ${fmt(b.lastSeen)}` : ""}`,
+        `${formatDate(b.firstSeen)}${b.firstSeen !== b.lastSeen ? ` – ${formatDate(b.lastSeen)}` : ""}`,
       ]}
       count={b.speeches}
     />
@@ -908,10 +902,6 @@ function Row({
 
 const SINGULAR: Record<string, string> = { speeches: "speech", sittings: "sitting" };
 
-function plural(n: number, one: string, many: string) {
-  return `${n.toLocaleString()} ${n === 1 ? one : many}`;
-}
-
 /** "A member of the Education Committee." or "Member of the Education" → "Education" */
 function committeeName(raw: string) {
   return raw
@@ -923,26 +913,14 @@ function committeeName(raw: string) {
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div>
-      <div className="font-serif text-2xl leading-tight">{Number(value).toLocaleString()}</div>
+      <div className="font-serif text-2xl leading-tight">{formatCount(value)}</div>
       <div className="text-sm text-muted">{label}</div>
     </div>
   );
 }
 
 function Empty({ text }: { text: string }) {
-  return (
-    <p className="py-10 text-center text-sm" style={{ color: "var(--color-muted)" }}>
-      {text}
-    </p>
-  );
-}
-
-function fmt(d: string) {
-  return new Date(d).toLocaleDateString("en-KE", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return <p className="py-10 text-center text-sm text-muted">{text}</p>;
 }
 
 /** Why a member stopped serving, in plain words. */

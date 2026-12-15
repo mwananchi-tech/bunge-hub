@@ -12,7 +12,7 @@ import { SeatChip } from "~/components/SeatChip";
 import { formatMemberName } from "~/lib/member-name";
 import type { SeatKind } from "~/lib/member-seat";
 import { fromParam } from "~/lib/navigation";
-import type { MapMember } from "~/lib/queries/members.server";
+import type { MapMember } from "~/lib/server/queries/members.server";
 
 const FACE = 32;
 /** Space kept between faces and bubbles, in pixels. */

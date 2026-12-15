@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
-import type { MemberActivityDay } from "~/lib/queries/members.server";
+import { plural } from "~/lib/format";
+import type { MemberActivityDay } from "~/lib/server/queries/members.server";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -31,9 +32,6 @@ const yearStart = (y: number) => {
 };
 const empty = (): Totals => ({ speeches: 0, billsDebated: 0, billsSponsored: 0, days: 0 });
 const total = (t: Totals) => t.speeches + t.billsDebated + t.billsSponsored;
-const plural = (n: number, one: string, many: string) =>
-  `${n.toLocaleString()} ${n === 1 ? one : many}`;
-
 function add(into: Totals, d: MemberActivityDay | undefined) {
   if (!d) return;
   into.speeches += d.speeches;

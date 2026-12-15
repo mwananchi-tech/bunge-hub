@@ -1,5 +1,5 @@
-import { TTL, cached } from "~/lib/cache.server";
-import { db } from "~/lib/db.server";
+import { TTL, cached } from "~/lib/server/cache.server";
+import { db } from "~/lib/server/db.server";
 import { CHAIR_TURN } from "~/lib/sitting-stats";
 
 export type MemberSort = "name" | "most-active" | "least-active" | "most-sponsored";
@@ -55,24 +55,29 @@ function rankedFilter(sort: MemberSort | undefined) {
     : db``;
 }
 
-export async function countMembers({
-  house,
-  q,
-  committee,
-  memberType,
-  sort,
-}: {
+type MemberFilters = {
   house?: string;
   q?: string;
   committee?: string;
   memberType?: MemberType;
   sort?: MemberSort;
-} = {}) {
+};
+
+/** The WHERE conditions a member list and its count share, so the count
+ *  always matches the list. */
+function memberFilters({ house, q, committee, memberType, sort }: MemberFilters) {
+  const like = q ? `%${q}%` : "";
   const houseFilter = house ? db`AND m.house = ${house}` : db``;
   const searchFilter = q
-    ? db`AND (m.name ILIKE ${"%" + q + "%"} OR m.party ILIKE ${"%" + q + "%"} OR m.constituency ILIKE ${"%" + q + "%"} OR m.county ILIKE ${"%" + q + "%"} OR m.party_abbreviation ILIKE ${q.trim()})`
+    ? db`AND (
+        m.name         ILIKE ${like} OR
+        m.party        ILIKE ${like} OR
+        m.constituency ILIKE ${like} OR
+        m.county       ILIKE ${like} OR
+        -- Party initials ("ODM") match whole, so "DA" doesn't find UDA.
+        m.party_abbreviation ILIKE ${q.trim()}
+      )`
     : db``;
-  const committeeWhere = committeeFilter(committee);
   const typeFilter =
     memberType === "nominated"
       ? db`AND m.constituency ILIKE ${"nominated%"}`
@@ -81,13 +86,34 @@ export async function countMembers({
         : memberType === "elected"
           ? db`AND m.constituency NOT ILIKE ${"nominated%"} AND (m.constituency NOT ILIKE ${"Woman Representative%"} OR m.constituency IS NULL)`
           : db``;
+  return db`${houseFilter} ${searchFilter} ${committeeFilter(committee)} ${typeFilter} ${rankedFilter(sort)}`;
+}
+
+export async function countMembers(filters: MemberFilters = {}) {
   const [r] = await db`
     SELECT count(*)::int AS n FROM members m
     WHERE m.parliament = '13th-parliament'
-    ${houseFilter} ${searchFilter} ${committeeWhere} ${typeFilter} ${rankedFilter(sort)}
+    ${memberFilters(filters)}
   `;
   return r.n as number;
 }
+
+/** One row of the members list. */
+export type MemberListRow = {
+  id: string;
+  name: string;
+  photoUrl: string | null;
+  party: string | null;
+  house: string | null;
+  constituency: string | null;
+  county: string | null;
+  role: string | null;
+  speechesTotal: number | null;
+  billsTotal: number | null;
+  standingEnd: string | null;
+  totalSpeeches: number;
+  billsSponsored: number;
+};
 
 export async function listMembers({
   house,
@@ -112,28 +138,6 @@ export async function listMembers({
     TTL.list,
     async () => {
       const offset = (page - 1) * limit;
-      const houseFilter = house ? db`AND m.house = ${house}` : db``;
-      const typeFilter =
-        memberType === "nominated"
-          ? db`AND m.constituency ILIKE ${"nominated%"}`
-          : memberType === "woman-rep"
-            ? db`AND m.constituency ILIKE ${"Woman Representative%"}`
-            : memberType === "elected"
-              ? db`AND m.constituency NOT ILIKE ${"nominated%"} AND (m.constituency NOT ILIKE ${"Woman Representative%"} OR m.constituency IS NULL)`
-              : db``;
-      const searchFilter = q
-        ? db`
-    AND (
-      m.name         ILIKE ${"%" + q + "%"} OR
-      m.party        ILIKE ${"%" + q + "%"} OR
-      m.constituency ILIKE ${"%" + q + "%"} OR
-      m.county       ILIKE ${"%" + q + "%"} OR
-      -- Party initials ("ODM") match whole, so "DA" doesn't find UDA.
-      m.party_abbreviation ILIKE ${q.trim()}
-    )
-  `
-        : db``;
-      const committeeWhere = committeeFilter(committee);
       const orderBy =
         sort === "most-active"
           ? db`ORDER BY total_speeches DESC NULLS LAST, m.name`
@@ -147,7 +151,7 @@ export async function listMembers({
       // bills_sponsored uses a correlated subquery rather than a LEFT JOIN to avoid
       // multiplying sitting_speakers rows. Joining bills directly inflates speech counts
       // because each bill adds rows to the aggregate.
-      return db`
+      return db<MemberListRow[]>`
     SELECT m.id, m.name, m.photo_url, m.party, m.house, m.constituency, m.county,
            m.role, m.speeches_total, m.bills_total, m.standing_end,
            coalesce(sum(ss.speech_count), 0)::int                     AS total_speeches,
@@ -157,11 +161,7 @@ export async function listMembers({
     LEFT JOIN speakers sp ON sp.member_id = m.id AND sp.name !~* ${CHAIR_TURN.source}
     LEFT JOIN sitting_speakers ss ON ss.speaker_id = sp.id AND ss.active
     WHERE m.parliament = '13th-parliament'
-    ${houseFilter}
-    ${typeFilter}
-    ${searchFilter}
-    ${committeeWhere}
-    ${rankedFilter(sort)}
+    ${memberFilters({ house, q, committee, memberType, sort })}
     GROUP BY m.id
     ${orderBy}
     LIMIT ${limit + 1} OFFSET ${offset}

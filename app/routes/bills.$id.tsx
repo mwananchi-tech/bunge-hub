@@ -14,7 +14,7 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { BillReports } from "~/components/BillReports";
-import { BillStageBadge, formatStageDate } from "~/components/BillStageBadge";
+import { BillStageBadge } from "~/components/BillStageBadge";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
 import { NewsCoverage } from "~/components/NewsCoverage";
@@ -23,17 +23,19 @@ import { buttonClasses } from "~/components/ui/Button";
 import { InfoTooltip } from "~/components/ui/InfoTooltip";
 import { MarkdownContent } from "~/components/ui/MarkdownContent";
 import { billViewsEmail } from "~/lib/bill-views";
-import { breadcrumbTrail } from "~/lib/breadcrumb-trail.server";
+import { formatDate, plural } from "~/lib/format";
 import { useResolvedTheme } from "~/lib/hooks/use-resolved-theme";
 import { getFromParam } from "~/lib/navigation";
+import { isUuid } from "~/lib/route-params";
+import { breadcrumbTrail } from "~/lib/server/breadcrumb-trail.server";
 import {
   type BillJourneyItem,
   type BillJourneySpeaker,
   getBill,
   getBillJourney,
   getBillReports,
-} from "~/lib/queries/bills.server";
-import { getBillNews } from "~/lib/queries/news.server";
+} from "~/lib/server/queries/bills.server";
+import { getBillNews } from "~/lib/server/queries/news.server";
 import { resolveSourceUrl, sourceHost } from "~/lib/source-urls";
 
 import type { Route } from "./+types/bills.$id";
@@ -50,12 +52,14 @@ const STAGE_COLORS: Record<string, string> = {
 };
 
 export async function loader({ params, request }: Route.LoaderArgs) {
-  const bill = await getBill(params.id!);
+  const id = params.id;
+  if (!isUuid(id)) throw data("Bill not found", { status: 404 });
+  const bill = await getBill(id);
   if (!bill) throw data("Bill not found", { status: 404 });
   const [journey, news, reports] = await Promise.all([
-    getBillJourney(params.id!),
-    getBillNews(params.id!),
-    getBillReports(params.id!),
+    getBillJourney(id),
+    getBillNews(id),
+    getBillReports(id),
   ]);
   const from = getFromParam(new URL(request.url), "/bills");
   const trail = await breadcrumbTrail(from, { label: "Bills", to: from });
@@ -82,7 +86,7 @@ function SparkleIcon() {
       height="13"
       viewBox="0 0 24 24"
       fill="currentColor"
-      style={{ color: "var(--color-gold)", flexShrink: 0 }}
+      className="text-gold shrink-0"
     >
       <path d="M12 2l2.09 7.91L22 12l-7.91 2.09L12 22l-2.09-7.91L2 12l7.91-2.09z" />
     </svg>
@@ -136,15 +140,11 @@ function BillStageNode({ data: d }: NodeProps<BillNode>) {
           marginBottom: "2px",
         }}
       >
-        {new Date(d.date).toLocaleDateString("en-KE", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        })}
+        {formatDate(d.date)}
       </div>
-      <div style={{ fontSize: "11px", color: "var(--color-muted)" }}>{d.house}</div>
-      <div style={{ fontSize: "11px", color: "var(--color-muted)", marginTop: "4px" }}>
-        {d.speechCount} speech{d.speechCount !== 1 ? "es" : ""}
+      <div className="text-[11px] text-muted">{d.house}</div>
+      <div className="mt-1 text-[11px] text-muted">
+        {plural(d.speechCount, "speech", "speeches")}
       </div>
       <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />
     </div>
@@ -284,7 +284,9 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                   )}
                   <span className="text-text">{step.label}</span>
                   {step.date && (
-                    <span className="tabular-nums text-muted">{formatStageDate(step.date)}</span>
+                    <span className="tabular-nums text-muted">
+                      {step.date && formatDate(step.date)}
+                    </span>
                   )}
                 </li>
               ))}
@@ -331,10 +333,7 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
         style={{ border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}
       >
         <div className="flex items-center justify-between mb-2">
-          <div
-            className="text-xs font-medium uppercase tracking-widest"
-            style={{ color: "var(--color-muted)" }}
-          >
+          <div className="text-xs font-medium uppercase tracking-widest text-muted">
             Bill Summary
           </div>
           {!bill.summary && (
@@ -356,7 +355,7 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
             <ModelBadge model={bill.summaryModel} />
           </>
         ) : (
-          <p className="text-sm" style={{ color: "var(--color-muted)" }}>
+          <p className="text-sm text-muted">
             A plain-language summary of this bill&apos;s full legislative journey will appear here
             once the enrichment pipeline runs — covering stages reached, key debates, and the
             outcome.
@@ -369,12 +368,10 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
       <BillReports reports={reports} />
 
       {journey.length === 0 ? (
-        <p style={{ color: "var(--color-muted)" }}>No journey data yet.</p>
+        <p className="text-muted">No journey data yet.</p>
       ) : (
         <>
-          <p className="text-sm mb-4" style={{ color: "var(--color-muted)" }}>
-            Click a node to see speakers and discussion.
-          </p>
+          <p className="text-sm mb-4 text-muted">Click a node to see speakers and discussion.</p>
 
           {/* React Flow graph */}
           <div
@@ -429,15 +426,8 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                   >
                     {selected.stage ?? "Debate"}
                   </div>
-                  <div className="font-serif text-xl">
-                    {new Date(selected.date).toLocaleDateString("en-KE", {
-                      weekday: "long",
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </div>
-                  <div className="text-sm mt-0.5" style={{ color: "var(--color-muted)" }}>
+                  <div className="font-serif text-xl">{formatDate(selected.date, "full")}</div>
+                  <div className="text-sm mt-0.5 text-muted">
                     {selected.house} · {selected.sessionType} · {selected.speechCount} speeches
                   </div>
                 </div>
@@ -445,8 +435,7 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                   {transcriptUrl && (
                     <Link
                       to={transcriptUrl}
-                      className="text-xs px-3 py-1.5 rounded"
-                      style={{ backgroundColor: "var(--color-accent)", color: "white" }}
+                      className="text-xs px-3 py-1.5 rounded bg-accent text-white"
                     >
                       Jump to debate
                     </Link>
@@ -484,10 +473,7 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                   border: "1px solid var(--color-border)",
                 }}
               >
-                <div
-                  className="text-xs font-medium uppercase tracking-widest mb-2"
-                  style={{ color: "var(--color-muted)" }}
-                >
+                <div className="text-xs font-medium uppercase tracking-widest mb-2 text-muted">
                   Summary
                 </div>
                 {selected.nodeSummary ? (
@@ -496,19 +482,14 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                     <ModelBadge model={selected.nodeSummaryModel} />
                   </>
                 ) : (
-                  <p className="text-sm" style={{ color: "var(--color-muted)" }}>
-                    No AI summary yet for this debate segment.
-                  </p>
+                  <p className="text-sm text-muted">No AI summary yet for this debate segment.</p>
                 )}
               </div>
 
               <div>
                 {/* Speakers */}
                 <div>
-                  <div
-                    className="text-xs font-medium uppercase tracking-widest mb-3"
-                    style={{ color: "var(--color-muted)" }}
-                  >
+                  <div className="text-xs font-medium uppercase tracking-widest mb-3 text-muted">
                     Contributors
                   </div>
                   <div className="space-y-1">
@@ -524,17 +505,17 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                           <MemberAvatar
                             name={s.name ?? "Unknown speaker"}
                             src={s.photo}
-                            className="w-8 h-8 rounded-full object-cover shrink-0"
+                            className="w-8 h-8 rounded-full object-cover shrink-0 border border-border"
                             fallbackClassName="font-serif text-xs"
-                            style={{ border: "1px solid var(--color-border)" }}
+
                             fallbackStyle={{ backgroundColor: "var(--color-bg)" }}
                           />
                           <div className="flex-1 min-w-0">
                             {s.memberId ? (
                               <Link
                                 to={`/members/${s.memberId}`}
-                                className="text-sm font-medium hover:underline"
-                                style={{ color: "var(--color-accent)" }}
+                                className="text-sm font-medium hover:underline text-accent"
+
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 {s.name}
@@ -542,17 +523,11 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                             ) : (
                               <span className="text-sm font-medium">{s.name}</span>
                             )}
-                            {s.party && (
-                              <div className="text-xs" style={{ color: "var(--color-muted)" }}>
-                                {s.party}
-                              </div>
-                            )}
+                            {s.party && <div className="text-xs text-muted">{s.party}</div>}
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
                             {s.summary && <SparkleIcon />}
-                            <span className="text-xs" style={{ color: "var(--color-muted)" }}>
-                              {s.speeches} sp.
-                            </span>
+                            <span className="text-xs text-muted">{s.speeches} sp.</span>
                             <svg
                               className="w-3.5 h-3.5 transition-transform"
                               style={{
@@ -604,11 +579,8 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
 
           {/* Journey list fallback */}
           <div className="mt-8">
-            <div
-              className="text-xs font-medium uppercase tracking-widest mb-4"
-              style={{ color: "var(--color-muted)" }}
-            >
-              Full journey: {journey.length} session{journey.length !== 1 ? "s" : ""}
+            <div className="text-xs font-medium uppercase tracking-widest mb-4 text-muted">
+              Full journey: {plural(journey.length, "session", "sessions")}
             </div>
             <div className="divide-y divide-border">
               {journey.map((j) => (
@@ -619,19 +591,9 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
                   >
                     {j.stage ?? "Debate"}
                   </span>
-                  <span className="text-sm">
-                    {new Date(j.date).toLocaleDateString("en-KE", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </span>
-                  <span className="text-sm" style={{ color: "var(--color-muted)" }}>
-                    {j.house}
-                  </span>
-                  <span className="text-xs ml-auto" style={{ color: "var(--color-muted)" }}>
-                    {j.speechCount} speeches
-                  </span>
+                  <span className="text-sm">{formatDate(j.date)}</span>
+                  <span className="text-sm text-muted">{j.house}</span>
+                  <span className="text-xs ml-auto text-muted">{j.speechCount} speeches</span>
                 </div>
               ))}
             </div>

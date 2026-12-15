@@ -1,6 +1,6 @@
 import postgres from "postgres";
 
-import { requestContext } from "~/lib/request-context.server";
+import { requestContext } from "~/lib/server/request-context.server";
 
 /** A Postgres client for one request. postgres.js connects lazily, so a page
  *  that runs no query opens no connection. */

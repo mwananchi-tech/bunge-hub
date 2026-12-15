@@ -10,22 +10,23 @@ import {
 import { Breadcrumb } from "~/components/ui/Breadcrumb";
 import { StatTile } from "~/components/ui/StatTile";
 import { committeeTitle } from "~/lib/committee-name";
+import { plural } from "~/lib/format";
+import { isUuid } from "~/lib/route-params";
 import {
   getCommittee,
   getCommitteeMembers,
   getCommitteeReportYears,
   getCommitteeReports,
-} from "~/lib/queries/committees.server";
+} from "~/lib/server/queries/committees.server";
 
 import type { Route } from "./+types/committees.$id";
 
-const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const PREVIEW_MEMBERS = 4;
 const PREVIEW_REPORTS = 3;
 
 export async function loader({ params, request }: Route.LoaderArgs) {
-  const id = params.id!;
-  if (!UUID.test(id)) throw data("Committee not found", { status: 404 });
+  const id = params.id;
+  if (!isUuid(id)) throw data("Committee not found", { status: 404 });
   const committee = await getCommittee(id);
   if (!committee) throw data("Committee not found", { status: 404 });
 
@@ -235,7 +236,7 @@ function ReportYears({ years }: { years: { year: number; reports: number }[] }) 
           <li
             key={y.year}
             className="flex h-full flex-1 flex-col items-center justify-end gap-1"
-            title={`${y.year}: ${y.reports} ${y.reports === 1 ? "report" : "reports"}`}
+            title={`${y.year}: ${plural(y.reports, "report", "reports")}`}
           >
             <span className="text-xs tabular-nums text-muted">{y.reports}</span>
             <span

@@ -1,4 +1,4 @@
-import type { Bill } from "~/lib/queries/bills.server";
+import type { Bill } from "~/lib/server/queries/bills.server";
 
 /* Where each House's Clerk takes written views (memoranda) on bills, as given in
  * Parliament's own calls for public participation. Committees sometimes add their

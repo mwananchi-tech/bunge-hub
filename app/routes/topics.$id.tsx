@@ -7,10 +7,12 @@ import { NewsCoverage } from "~/components/NewsCoverage";
 import { Breadcrumb } from "~/components/ui/Breadcrumb";
 import { Button, ButtonLink, buttonClasses } from "~/components/ui/Button";
 import { MarkdownContent } from "~/components/ui/MarkdownContent";
-import { breadcrumbTrail } from "~/lib/breadcrumb-trail.server";
+import { formatDate, plural } from "~/lib/format";
 import { getFromParam } from "~/lib/navigation";
-import { getTopicNews } from "~/lib/queries/news.server";
-import { getTopic, getTopicSpeakers } from "~/lib/queries/topics.server";
+import { isUuid } from "~/lib/route-params";
+import { breadcrumbTrail } from "~/lib/server/breadcrumb-trail.server";
+import { getTopicNews } from "~/lib/server/queries/news.server";
+import { getTopic, getTopicSpeakers } from "~/lib/server/queries/topics.server";
 import { sourceHost } from "~/lib/source-urls";
 
 import type { Route } from "./+types/topics.$id";
@@ -22,7 +24,7 @@ function SparkleIcon() {
       height="13"
       viewBox="0 0 24 24"
       fill="currentColor"
-      style={{ color: "var(--color-gold)", flexShrink: 0 }}
+      className="text-gold shrink-0"
     >
       <path d="M12 2l2.09 7.91L22 12l-7.91 2.09L12 22l-2.09-7.91L2 12l7.91-2.09z" />
     </svg>
@@ -30,12 +32,11 @@ function SparkleIcon() {
 }
 
 export async function loader({ params, request }: Route.LoaderArgs) {
-  const topic = await getTopic(params.id!);
+  const id = params.id;
+  if (!isUuid(id)) throw data("Topic not found", { status: 404 });
+  const topic = await getTopic(id);
   if (!topic) throw data("Topic not found", { status: 404 });
-  const [speakers, news] = await Promise.all([
-    getTopicSpeakers(params.id!),
-    getTopicNews(params.id!),
-  ]);
+  const [speakers, news] = await Promise.all([getTopicSpeakers(id), getTopicNews(id)]);
   const from = getFromParam(new URL(request.url), "/topics");
   const trail = await breadcrumbTrail(from, { label: "Topics", to: from });
   return { topic, speakers, news, trail };
@@ -44,13 +45,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
 export function meta({ data }: Route.MetaArgs) {
   const t = data?.topic;
   const title = t?.title ?? "Topic";
-  const date = t?.date
-    ? new Date(t.date).toLocaleDateString("en-KE", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
-    : null;
+  const date = t?.date ? formatDate(t.date, "long") : null;
   const description = [title, t?.house, date].filter(Boolean).join(" · ");
   return [
     { title: `${title} | Bunge Hub` },
@@ -81,7 +76,7 @@ export default function TopicDetail({ loaderData }: Route.ComponentProps) {
     : null;
   const externalUrl = t.sittingUrl;
 
-  const speakerSummaries = speakers.filter((s: any) => s.summary);
+  const speakerSummaries = speakers.filter((s) => s.summary);
   const hasTopicSummary = !!t.summary;
   const hasSummaries = hasTopicSummary || speakerSummaries.length > 0;
 
@@ -92,18 +87,8 @@ export default function TopicDetail({ loaderData }: Route.ComponentProps) {
         <div className="mb-8">
           <Breadcrumb trail={trail} current={t.sectionType} />
           <h1 className="font-serif text-3xl mb-3 leading-snug">{t.title}</h1>
-          <div
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm mb-5"
-            style={{ color: "var(--color-muted)" }}
-          >
-            <span>
-              {new Date(t.date).toLocaleDateString("en-KE", {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })}
-            </span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm mb-5 text-muted">
+            <span>{formatDate(t.date, "full")}</span>
             <span>·</span>
             <span>{t.house}</span>
             <span>·</span>
@@ -140,12 +125,7 @@ export default function TopicDetail({ loaderData }: Route.ComponentProps) {
           }}
         >
           <div className="flex items-center justify-between mb-2">
-            <div
-              className="text-xs font-medium uppercase tracking-widest"
-              style={{ color: "var(--color-muted)" }}
-            >
-              Summary
-            </div>
+            <div className="text-xs font-medium uppercase tracking-widest text-muted">Summary</div>
             {!hasSummaries && (
               <span
                 className="text-xs px-2 py-0.5 rounded"
@@ -165,7 +145,7 @@ export default function TopicDetail({ loaderData }: Route.ComponentProps) {
               <ModelBadge model={t.summaryModel} />
             </>
           ) : (
-            <p className="text-sm" style={{ color: "var(--color-muted)" }}>
+            <p className="text-sm text-muted">
               {hasSummaries
                 ? "No topic-level summary yet. Per-speaker summaries are available in the contributors list below."
                 : "An AI-generated summary will appear here once the enrichment pipeline runs."}
@@ -176,15 +156,12 @@ export default function TopicDetail({ loaderData }: Route.ComponentProps) {
         <NewsCoverage stories={news} />
 
         {/* Speakers — lightweight list, no contribution text */}
-        <div
-          className="text-xs font-medium uppercase tracking-widest mb-4"
-          style={{ color: "var(--color-muted)" }}
-        >
-          {speakers.length} contributor{speakers.length !== 1 ? "s" : ""}
+        <div className="text-xs font-medium uppercase tracking-widest mb-4 text-muted">
+          {plural(speakers.length, "contributor", "contributors")}
         </div>
 
         <div className="divide-y divide-border">
-          {speakers.slice(0, shownCount).map((s: any, i: number) => (
+          {speakers.slice(0, shownCount).map((s, i) => (
             <div key={i}>
               <div
                 className="flex items-center gap-3 py-3"
@@ -196,26 +173,24 @@ export default function TopicDetail({ loaderData }: Route.ComponentProps) {
                     <MemberAvatar
                       name={s.name}
                       src={s.photoUrl}
-                      className="w-8 h-8 rounded-full object-cover shrink-0"
+                      className="w-8 h-8 rounded-full object-cover shrink-0 border border-border"
                       fallbackClassName="font-serif text-xs"
-                      style={{ border: "1px solid var(--color-border)" }}
                     />
                   </Link>
                 ) : (
                   <MemberAvatar
                     name={s.name ?? "Unknown speaker"}
                     src={s.photoUrl}
-                    className="w-8 h-8 rounded-full object-cover shrink-0"
+                    className="w-8 h-8 rounded-full object-cover shrink-0 border border-border"
                     fallbackClassName="font-serif text-xs"
-                    style={{ border: "1px solid var(--color-border)" }}
                   />
                 )}
                 <div className="flex-1 min-w-0">
                   {s.memberId ? (
                     <Link
                       to={`/members/${s.memberId}`}
-                      className="text-sm font-medium hover:underline"
-                      style={{ color: "var(--color-accent)" }}
+                      className="text-sm font-medium hover:underline text-accent"
+
                       onClick={(e) => e.stopPropagation()}
                     >
                       {s.name}
@@ -223,16 +198,12 @@ export default function TopicDetail({ loaderData }: Route.ComponentProps) {
                   ) : (
                     <span className="text-sm font-medium">{s.name}</span>
                   )}
-                  {s.party && (
-                    <span className="text-xs ml-2" style={{ color: "var(--color-muted)" }}>
-                      {s.party}
-                    </span>
-                  )}
+                  {s.party && <span className="text-xs ml-2 text-muted">{s.party}</span>}
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {s.summary && <SparkleIcon />}
-                  <span className="text-xs tabular-nums" style={{ color: "var(--color-muted)" }}>
-                    {s.speechCount} speech{s.speechCount !== 1 ? "es" : ""}
+                  <span className="text-xs tabular-nums text-muted">
+                    {plural(s.speechCount, "speech", "speeches")}
                   </span>
                   <svg
                     className="w-3.5 h-3.5 transition-transform"
@@ -265,9 +236,7 @@ export default function TopicDetail({ loaderData }: Route.ComponentProps) {
             </div>
           ))}
           {speakers.length === 0 && (
-            <p className="py-6 text-sm" style={{ color: "var(--color-muted)" }}>
-              No speaker data available.
-            </p>
+            <p className="py-6 text-sm text-muted">No speaker data available.</p>
           )}
         </div>
         {shownCount < speakers.length && (
@@ -283,15 +252,8 @@ export default function TopicDetail({ loaderData }: Route.ComponentProps) {
 
         {/* Jump to transcript CTA */}
         {transcriptUrl && (
-          <div
-            className="mt-8 pt-6 text-center"
-            style={{ borderTop: "1px solid var(--color-border)" }}
-          >
-            <Link
-              to={transcriptUrl}
-              className="text-sm font-medium hover:underline"
-              style={{ color: "var(--color-accent)" }}
-            >
+          <div className="mt-8 pt-6 text-center border-t border-border">
+            <Link to={transcriptUrl} className="text-sm font-medium hover:underline text-accent">
               Read the full debate in the sitting transcript →
             </Link>
           </div>

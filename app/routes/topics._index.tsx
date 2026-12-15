@@ -3,9 +3,11 @@ import { Link } from "react-router";
 import { HouseFilter } from "~/components/HouseFilter";
 import { ParliamentInfo } from "~/components/ParliamentInfo";
 import { Pagination } from "~/components/ui/Pagination";
+import { formatDate } from "~/lib/format";
 import { type House, parseHouse } from "~/lib/house";
 import { fromParam } from "~/lib/navigation";
-import { countTopics, listTopics } from "~/lib/queries/topics.server";
+import { listPage, pageParam } from "~/lib/route-params";
+import { countTopics, listTopics } from "~/lib/server/queries/topics.server";
 
 import type { Route } from "./+types/topics._index";
 
@@ -17,15 +19,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   const q = url.searchParams.get("q") ?? undefined;
   const house = parseHouse(url.searchParams.get("house"));
   const sort = (url.searchParams.get("sort") ?? "recent") as "recent" | "most-speeches";
-  const page = Number(url.searchParams.get("page") ?? 1);
+  const page = pageParam(url);
   const [rows, total] = await Promise.all([
     listTopics({ tab, q, house, sort, page, limit: LIMIT }),
     countTopics({ tab, q, house }),
   ]);
-  const hasMore = rows.length > LIMIT;
-  const totalPages = Math.ceil(total / LIMIT);
+  const { items, hasMore, totalPages } = listPage(rows, LIMIT, total);
   return {
-    topics: rows.slice(0, LIMIT),
+    topics: items,
     tab,
     q,
     house,
@@ -70,43 +71,29 @@ export default function TopicsIndex({ loaderData }: Route.ComponentProps) {
           <h1 className="font-serif text-3xl">Topics</h1>
           <ParliamentInfo topic="topics" />
         </div>
-        <p className="text-sm" style={{ color: "var(--color-muted)" }}>
-          Questions, statements, and hearings · 13th Parliament
-        </p>
+        <p className="text-sm text-muted">Questions, statements, and hearings · 13th Parliament</p>
       </div>
 
       <HouseFilter house={house} hrefFor={houseUrl} className="mb-8" />
 
       {topics.length === 0 ? (
-        <p style={{ color: "var(--color-muted)" }}>No topics found.</p>
+        <p className="text-muted">No topics found.</p>
       ) : (
         <div className="divide-y divide-border">
-          {topics.map((t: any) => (
+          {topics.map((t) => (
             <Link
               key={t.id}
               to={`/topics/${t.id}${fromParam("/topics", searchStr)}`}
               className="flex items-start gap-4 py-4 group"
             >
               <div className="flex-1 min-w-0">
-                <div
-                  className="text-sm font-medium group-hover:underline"
-                  style={{ color: "var(--color-accent)" }}
-                >
+                <div className="text-sm font-medium group-hover:underline text-accent">
                   {t.title}
                 </div>
-                <div
-                  className="text-xs mt-0.5 flex items-center gap-2"
-                  style={{ color: "var(--color-muted)" }}
-                >
+                <div className="text-xs mt-0.5 flex items-center gap-2 text-muted">
                   <span>{t.sectionType}</span>
                   <span>·</span>
-                  <span>
-                    {new Date(t.date).toLocaleDateString("en-KE", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </span>
+                  <span>{formatDate(t.date)}</span>
                   <span>·</span>
                   <span>{t.house}</span>
                   {t.speakers > 0 && (
@@ -119,9 +106,7 @@ export default function TopicsIndex({ loaderData }: Route.ComponentProps) {
               </div>
               <div className="shrink-0 text-right">
                 <div className="text-sm font-semibold">{t.speechCount}</div>
-                <div className="text-xs" style={{ color: "var(--color-muted)" }}>
-                  speeches
-                </div>
+                <div className="text-xs text-muted">speeches</div>
               </div>
             </Link>
           ))}

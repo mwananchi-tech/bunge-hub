@@ -1,18 +1,10 @@
 import { useState } from "react";
 
 import { Button } from "~/components/ui/Button";
-import type { NewsStory } from "~/lib/queries/news.server";
+import { formatDate } from "~/lib/format";
+import type { NewsStory } from "~/lib/server/queries/news.server";
 
 const INITIAL = 4;
-
-function formatDate(date: Date | string | null) {
-  if (!date) return null;
-  return new Date(date).toLocaleDateString("en-KE", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 /**
  * "In the news": stories from Kenyan outlets that msingi's news target
@@ -44,7 +36,9 @@ export function NewsCoverage({ stories }: { stories: NewsStory[] }) {
               {story.publishedAt && (
                 <>
                   {" · "}
-                  <span className="tabular-nums">{formatDate(story.publishedAt)}</span>
+                  <span className="tabular-nums">
+                    {story.publishedAt && formatDate(story.publishedAt)}
+                  </span>
                 </>
               )}
             </div>

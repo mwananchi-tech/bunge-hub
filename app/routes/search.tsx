@@ -1,7 +1,7 @@
 import { data } from "react-router";
 
 import { EDGE_TTL, EDGE_TTL_HEADER } from "~/lib/edge-cache";
-import { search } from "~/lib/queries/search.server";
+import { search } from "~/lib/server/queries/search.server";
 
 import type { Route } from "./+types/search";
 

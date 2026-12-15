@@ -1,4 +1,4 @@
-import type { SearchResult } from "~/lib/queries/search.server";
+import type { SearchResult } from "~/lib/server/queries/search.server";
 
 /**
  * What the search palette showed when a result was picked, saved against the
