@@ -27,10 +27,9 @@ export function ModelBadge({ model }: Props) {
       model: {label}
       {/* Tooltip */}
       <span
-        className="absolute top-full left-0 mt-2 w-56 rounded-lg px-3 py-2 text-xs text-left
+        className="absolute top-full left-0 mt-2 w-56 rounded-control bg-text px-3 py-2 text-xs text-bg text-left
                         leading-relaxed pointer-events-none opacity-0 group-hover:opacity-100
                         transition-opacity z-50 shadow-lg"
-        style={{ backgroundColor: "#1c1917", color: "#fffdf9" }}
       >
         This summary was generated using an open-source AI language model ({model}) and may not be
         fully accurate. Always refer to the original transcript for the authoritative record.

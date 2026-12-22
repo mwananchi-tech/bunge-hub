@@ -66,16 +66,12 @@ export function InfoTooltip({ text, width = "w-56", iconColor = "var(--color-mut
       </svg>
       <span
         ref={tipRef}
-        className={`absolute bottom-full left-1/2 -translate-x-1/2 mb-2 ${width} text-xs text-left leading-relaxed rounded-lg px-3 py-2 transition-opacity z-50 shadow-lg ${
+        className={`absolute bottom-full left-1/2 -translate-x-1/2 mb-2 ${width} text-xs text-left leading-relaxed rounded-control bg-text text-bg px-3 py-2 transition-opacity z-50 shadow-lg ${
           open
             ? "opacity-100 pointer-events-auto"
             : "opacity-0 pointer-events-none group-hover:opacity-100"
         }`}
-        style={{
-          backgroundColor: "#1c1917",
-          color: "#fffdf9",
-          marginLeft: offset || undefined,
-        }}
+        style={{ marginLeft: offset || undefined }}
       >
         {text}
       </span>

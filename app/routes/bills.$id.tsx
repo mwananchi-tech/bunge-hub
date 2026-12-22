@@ -1,4 +1,4 @@
-import { type MouseEvent, useCallback, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useState } from "react";
 import { Link, data } from "react-router";
 
 import {
@@ -14,16 +14,19 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { BillReports } from "~/components/BillReports";
-import { BillStageBadge } from "~/components/BillStageBadge";
+import { BillStepper } from "~/components/BillStepper";
+import { EmailViewsLink } from "~/components/EmailViewsLink";
 import { MemberAvatar } from "~/components/MemberAvatar";
 import { ModelBadge } from "~/components/ModelBadge";
+import { MovedBy } from "~/components/MovedBy";
 import { NewsCoverage } from "~/components/NewsCoverage";
 import { Breadcrumb } from "~/components/ui/Breadcrumb";
-import { buttonClasses } from "~/components/ui/Button";
-import { InfoTooltip } from "~/components/ui/InfoTooltip";
+import { Button, ButtonLink, buttonClasses } from "~/components/ui/Button";
 import { MarkdownContent } from "~/components/ui/MarkdownContent";
+import { Section } from "~/components/ui/Section";
+import { BILL_STAGE_LABELS } from "~/lib/bill-stage";
 import { billViewsEmail } from "~/lib/bill-views";
-import { formatDate, plural } from "~/lib/format";
+import { formatCount, formatDate, plural } from "~/lib/format";
 import { useResolvedTheme } from "~/lib/hooks/use-resolved-theme";
 import { getFromParam } from "~/lib/navigation";
 import { isUuid } from "~/lib/route-params";
@@ -36,20 +39,8 @@ import {
   getBillReports,
 } from "~/lib/server/queries/bills.server";
 import { getBillNews } from "~/lib/server/queries/news.server";
-import { resolveSourceUrl, sourceHost } from "~/lib/source-urls";
 
 import type { Route } from "./+types/bills.$id";
-
-const STAGE_COLORS: Record<string, string> = {
-  "First Reading": "#78716C",
-  "Second Reading": "#C8A45F",
-  "Committee Stage": "#2D6A4F",
-  "Report Stage": "#C8A45F",
-  "Third Reading": "#2D6A4F",
-  "Mediation Approval": "#9B6DF0",
-  "Presidential Reservations": "#DC2626",
-  "Publication Period Reduction": "#78716C",
-};
 
 export async function loader({ params, request }: Route.LoaderArgs) {
   const id = params.id;
@@ -81,13 +72,7 @@ export function meta({ data }: Route.MetaArgs) {
 
 function SparkleIcon() {
   return (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className="text-gold shrink-0"
-    >
+    <svg viewBox="0 0 24 24" fill="currentColor" className="size-3 shrink-0 text-gold">
       <path d="M12 2l2.09 7.91L22 12l-7.91 2.09L12 22l-2.09-7.91L2 12l7.91-2.09z" />
     </svg>
   );
@@ -97,56 +82,25 @@ type BillNodeData = BillJourneyItem & { isSelected?: boolean };
 type BillNode = Node<BillNodeData, "billNode">;
 
 function BillStageNode({ data: d }: NodeProps<BillNode>) {
-  const color = STAGE_COLORS[d.stage ?? ""] ?? "var(--color-muted)";
-  const isSelected = !!d.isSelected;
   return (
     <div
-      style={{
-        position: "relative",
-        padding: "12px 16px",
-        borderRadius: "10px",
-        minWidth: "180px",
-        maxWidth: "200px",
-        backgroundColor: "var(--color-bg)",
-        border: `2px solid ${isSelected ? "var(--color-accent)" : "var(--color-border)"}`,
-        boxShadow: isSelected ? "0 0 0 3px var(--color-accent)33" : "0 1px 4px rgba(0,0,0,.08)",
-        cursor: "pointer",
-        transition: "all .15s",
-      }}
+      className={`relative w-48 cursor-pointer rounded-control border p-3 transition-colors hover:border-accent ${
+        d.isSelected ? "border-accent bg-accent-subtle" : "border-border bg-bg"
+      }`}
     >
-      <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />
+      <Handle type="target" position={Position.Left} className="opacity-0!" />
       {d.nodeSummary && (
-        <div style={{ position: "absolute", top: "7px", right: "8px" }}>
+        <span className="absolute top-2 right-2">
           <SparkleIcon />
-        </div>
+        </span>
       )}
-      <div
-        style={{
-          fontSize: "11px",
-          fontWeight: 600,
-          color,
-          marginBottom: "4px",
-          textTransform: "uppercase",
-          letterSpacing: ".04em",
-        }}
-      >
-        {d.stage ?? "Debate"}
-      </div>
-      <div
-        style={{
-          fontSize: "12px",
-          fontWeight: 500,
-          color: "var(--color-text)",
-          marginBottom: "2px",
-        }}
-      >
-        {formatDate(d.date)}
-      </div>
-      <div className="text-[11px] text-muted">{d.house}</div>
-      <div className="mt-1 text-[11px] text-muted">
+      <div className="mb-1 text-xs font-medium text-secondary">{d.stage ?? "Debate"}</div>
+      <div className="text-xs font-medium text-text">{formatDate(d.date)}</div>
+      <div className="mt-1 text-xs text-muted">{d.house}</div>
+      <div className="text-xs tabular-nums text-muted">
         {plural(d.speechCount, "speech", "speeches")}
       </div>
-      <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />
+      <Handle type="source" position={Position.Right} className="opacity-0!" />
     </div>
   );
 }
@@ -186,6 +140,11 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
 
   const BATCH = 8;
 
+  const close = () => {
+    setSelected(null);
+    setSelectedId(null);
+  };
+
   const onNodeClick = useCallback((_: MouseEvent, node: BillNode) => {
     setSelected((s) => {
       const next = s?.id === node.id ? null : node.data;
@@ -195,10 +154,6 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
       return next;
     });
   }, []);
-
-  const sittingHref = selected?.sittingUrl
-    ? resolveSourceUrl(selected.sittingUrl, selected.sittingSourceBaseUrl)
-    : null;
 
   const transcriptAnchor = selected?.sectionTitle
     ? selected.sectionTitle
@@ -218,388 +173,250 @@ export default function BillDetail({ loaderData }: Route.ComponentProps) {
   return (
     <div className="page-frame py-12">
       {/* Bill header */}
-      <div className="mb-8">
+      <div>
         <Breadcrumb className="mb-1" trail={trail} current="Bill overview" />
         <h1 className="font-serif text-3xl mb-2">{bill.name}</h1>
         <div className="flex flex-wrap gap-4 text-sm text-muted">
           {bill.billNumber && <span>{bill.billNumber}</span>}
-          {bill.year && <span>{bill.year}</span>}
-          {bill.sponsor && (
-            <span>
-              Moved by{" "}
-              {bill.sponsorId ? (
-                <Link to={`/members/${bill.sponsorId}`} className="hover:underline text-accent">
-                  {bill.sponsor}
-                </Link>
-              ) : (
-                <span className="text-text">{bill.sponsor}</span>
-              )}{" "}
-              <InfoTooltip
-                width="w-64"
-                text="The member who moved the bill in the House: stood up to introduce it for debate. Government bills are usually moved by the Leader of the Majority, so this is not always who wrote or proposed the bill."
-              />
-            </span>
-          )}
-          {bill.documentUrl && (
-            <a
-              href={bill.documentUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:underline text-accent"
-            >
-              {bill.documentKind === "tracker" ? "Bills Tracker (PDF) ↗" : "Read the bill (PDF) ↗"}
-            </a>
-          )}
+          {bill.year && !bill.billNumber?.includes(String(bill.year)) && <span>{bill.year}</span>}
+          {bill.sponsor && <MovedBy name={bill.sponsor} memberId={bill.sponsorId} />}
         </div>
       </div>
 
       {/* Where the bill stands, from mzalendo's tracker. Hansard stops at the
           last debate, so a bill that passed or lapsed simply stops appearing. */}
-      {(bill.stageKind || (bill.stageHistory?.length ?? 0) > 0) && (
-        <div className="mb-8 rounded-xl border border-border bg-surface p-5">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="text-xs font-medium uppercase tracking-widest text-muted">
-              Where the bill stands
-            </span>
-            <BillStageBadge kind={bill.stageKind} stage={bill.stage} date={bill.stageDate} />
-            {bill.trackerUrl && (
-              <a
-                href={bill.trackerUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs text-muted hover:text-accent"
-              >
-                mzalendo tracker ↗
-              </a>
-            )}
-          </div>
-          {(bill.stageHistory?.length ?? 0) > 1 && (
-            <ol className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-xs">
-              {bill.stageHistory!.map((step, i) => (
-                <li key={`${step.label}-${step.date ?? i}`} className="flex items-center gap-2">
-                  {i > 0 && (
-                    <span aria-hidden="true" className="text-muted">
-                      →
-                    </span>
-                  )}
-                  <span className="text-text">{step.label}</span>
-                  {step.date && (
-                    <span className="tabular-nums text-muted">
-                      {step.date && formatDate(step.date)}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ol>
+      {bill.stageKind && (
+        <Section title="Where the bill stands">
+          {bill.stage ? (
+            <BillStepper bill={bill} variant="page" />
+          ) : (
+            <p className="text-sm text-muted">{BILL_STAGE_LABELS[bill.stageKind]}</p>
           )}
           {/* Have your say: only while the bill is still before a committee in
               the House it started in (see billViewsEmail). */}
           {viewsEmail && (
-            <div className="mt-4 border-t border-border pt-4">
+            <div className="mt-6 rounded-control bg-surface p-4">
+              <p className="mb-4 text-sm">
+                <span className="font-medium">Have your say on this bill.</span> Committees take
+                written views after a bill&apos;s First Reading.
+              </p>
               <div className="flex flex-wrap gap-2">
-                <a
-                  href={viewsEmail.href}
-                  className={buttonClasses({ variant: "outlined", size: "sm" })}
-                >
-                  Email your views to Parliament
-                </a>
+                <EmailViewsLink views={viewsEmail} size="md" />
                 {viewsEmail.civicAiUrl && (
                   <a
                     href={viewsEmail.civicAiUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={buttonClasses({ variant: "outlined", size: "sm" })}
+                    className={buttonClasses({ variant: "outlined", size: "md" })}
                   >
                     Comment on CivicAI ↗
                   </a>
                 )}
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-muted">
-                The email opens your email app with a memorandum to {viewsEmail.clerk} (
-                {viewsEmail.email}).
-                {viewsEmail.civicAiUrl &&
-                  " CivicAI is the National Assembly's own platform: find the bill there to read it and comment clause by clause."}{" "}
-                Committees take written views on a bill after its First Reading, by a deadline in
-                Parliament&apos;s call for views; check that the call is still open before you send.
+              <p className="mt-4 text-xs leading-relaxed text-muted">
+                The email opens your email app with a letter to {viewsEmail.clerk}. Check the
+                deadline in Parliament&apos;s call for views before you send.
               </p>
             </div>
           )}
-        </div>
+        </Section>
       )}
 
-      {/* Bill journey AI summary — populated by enrichment pipeline */}
-      <div
-        className="mb-8 p-5 rounded-xl"
-        style={{ border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}
-      >
-        <div className="flex items-center justify-between mb-2">
-          <div className="text-xs font-medium uppercase tracking-widest text-muted">
-            Bill Summary
-          </div>
-          {!bill.summary && (
-            <span
-              className="text-xs px-2 py-0.5 rounded"
-              style={{
-                backgroundColor: "var(--color-gold)22",
-                color: "var(--color-gold)",
-                border: "1px solid var(--color-gold)44",
-              }}
-            >
-              AI enrichment pending
-            </span>
-          )}
-        </div>
+      {/* Bill journey AI summary, written by the enrichment pipeline */}
+      <Section title="Summary">
         {bill.summary ? (
           <>
-            <MarkdownContent content={bill.summary} />
+            <MarkdownContent content={bill.summary} className="max-w-4xl" />
             <ModelBadge model={bill.summaryModel} />
           </>
         ) : (
           <p className="text-sm text-muted">
-            A plain-language summary of this bill&apos;s full legislative journey will appear here
-            once the enrichment pipeline runs — covering stages reached, key debates, and the
-            outcome.
+            No summary yet. It will cover the stages reached, the main debates and the outcome.
           </p>
         )}
-      </div>
+      </Section>
 
       <NewsCoverage stories={news} />
 
       <BillReports reports={reports} />
 
-      {journey.length === 0 ? (
-        <p className="text-muted">No journey data yet.</p>
-      ) : (
-        <>
-          <p className="text-sm mb-4 text-muted">Click a node to see speakers and discussion.</p>
-
-          {/* React Flow graph */}
-          <div
-            style={{
-              height: 220,
-              borderRadius: 12,
-              border: "1px solid var(--color-border)",
-              overflow: "hidden",
-              backgroundColor: "var(--color-surface)",
-            }}
-          >
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              nodeTypes={NODE_TYPES}
-              onNodeClick={onNodeClick}
-              colorMode={resolvedTheme}
-              fitView
-              fitViewOptions={{ padding: 0.3 }}
-              nodesDraggable={false}
-              nodesConnectable={false}
-              elementsSelectable={true}
-              panOnDrag={true}
-              zoomOnScroll={false}
-              preventScrolling={false}
-            >
-              <Background color="var(--color-border)" gap={20} size={1} />
-              <Controls
-                showInteractive={false}
-                style={{
-                  backgroundColor: "var(--color-bg)",
-                  border: "1px solid var(--color-border)",
-                }}
-              />
-            </ReactFlow>
-          </div>
-
-          {/* Detail panel */}
-          {selected && (
-            <div
-              className="mt-6 rounded-xl p-6"
-              style={{
-                border: "1px solid var(--color-border)",
-                backgroundColor: "var(--color-surface)",
-              }}
-            >
-              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
-                <div>
-                  <div
-                    className="text-xs font-semibold uppercase tracking-widest mb-1"
-                    style={{ color: STAGE_COLORS[selected.stage ?? ""] ?? "var(--color-muted)" }}
-                  >
-                    {selected.stage ?? "Debate"}
-                  </div>
-                  <div className="font-serif text-xl">{formatDate(selected.date, "full")}</div>
-                  <div className="text-sm mt-0.5 text-muted">
-                    {selected.house} · {selected.sessionType} · {selected.speechCount} speeches
-                  </div>
-                </div>
-                <div className="flex gap-2 shrink-0">
-                  {transcriptUrl && (
-                    <Link
-                      to={transcriptUrl}
-                      className="text-xs px-3 py-1.5 rounded bg-accent text-white"
-                    >
-                      Jump to debate
-                    </Link>
-                  )}
-                  {sittingHref && (
-                    <a
-                      href={sittingHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs px-3 py-1.5 rounded transition-colors"
-                      style={{
-                        border: "1px solid var(--color-border)",
-                        color: "var(--color-muted)",
-                        backgroundColor: "var(--color-bg)",
-                      }}
-                    >
-                      {sourceHost(sittingHref)} ↗
-                    </a>
-                  )}
-                  <button
-                    onClick={() => setSelected(null)}
-                    className="text-xs px-2 py-1.5 rounded"
-                    style={{ border: "1px solid var(--color-border)", color: "var(--color-muted)" }}
-                  >
-                    ✕
-                  </button>
-                </div>
-              </div>
-
-              {/* Node-level debate summary (bill_mentions.summary) */}
-              <div
-                className="mb-5 p-4 rounded-lg"
-                style={{
-                  backgroundColor: "var(--color-surface)",
-                  border: "1px solid var(--color-border)",
-                }}
+      <Section
+        title="Debates"
+        intro={
+          journey.length > 0
+            ? "Pick a debate to see who spoke and what was said."
+            : "No debates recorded yet."
+        }
+      >
+        {journey.length > 0 && (
+          <>
+            <div className="h-56 overflow-hidden rounded-control bg-surface">
+              <ReactFlow
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={NODE_TYPES}
+                onNodeClick={onNodeClick}
+                colorMode={resolvedTheme}
+                fitView
+                fitViewOptions={{ padding: 0.3 }}
+                nodesDraggable={false}
+                nodesConnectable={false}
+                elementsSelectable={true}
+                panOnDrag={true}
+                zoomOnScroll={false}
+                preventScrolling={false}
               >
-                <div className="text-xs font-medium uppercase tracking-widest mb-2 text-muted">
-                  Summary
-                </div>
-                {selected.nodeSummary ? (
-                  <>
-                    <MarkdownContent content={selected.nodeSummary} />
-                    <ModelBadge model={selected.nodeSummaryModel} />
-                  </>
-                ) : (
-                  <p className="text-sm text-muted">No AI summary yet for this debate segment.</p>
-                )}
-              </div>
+                <Background color="var(--color-border)" gap={24} size={1} />
+                <Controls showInteractive={false} />
+              </ReactFlow>
+            </div>
 
-              <div>
-                {/* Speakers */}
-                <div>
-                  <div className="text-xs font-medium uppercase tracking-widest mb-3 text-muted">
-                    Contributors
+            {selected && (
+              <div className="mt-6 rounded-control bg-surface p-4">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <div className="mb-1 text-xs font-medium text-secondary">
+                      {selected.stage ?? "Debate"}
+                    </div>
+                    <h3 className="font-serif text-xl">{formatDate(selected.date, "full")}</h3>
+                    <p className="mt-1 text-sm text-muted">
+                      {selected.house} · {selected.sessionType} ·{" "}
+                      <span className="tabular-nums">
+                        {plural(selected.speechCount, "speech", "speeches")}
+                      </span>
+                    </p>
                   </div>
-                  <div className="space-y-1">
-                    {selected.speakers.slice(0, shownCount).map((s: BillJourneySpeaker, i) => (
-                      <div key={i}>
-                        <div
-                          className="flex items-center gap-2.5 py-1.5"
-                          style={{ cursor: s.summary ? "pointer" : "default" }}
-                          onClick={() =>
-                            s.summary && setExpandedSpeaker(expandedSpeaker === i ? null : i)
-                          }
-                        >
-                          <MemberAvatar
-                            name={s.name ?? "Unknown speaker"}
-                            src={s.photo}
-                            className="w-8 h-8 rounded-full object-cover shrink-0 border border-border"
-                            fallbackClassName="font-serif text-xs"
-
-                            fallbackStyle={{ backgroundColor: "var(--color-bg)" }}
-                          />
-                          <div className="flex-1 min-w-0">
-                            {s.memberId ? (
-                              <Link
-                                to={`/members/${s.memberId}`}
-                                className="text-sm font-medium hover:underline text-accent"
-
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                {s.name}
-                              </Link>
-                            ) : (
-                              <span className="text-sm font-medium">{s.name}</span>
-                            )}
-                            {s.party && <div className="text-xs text-muted">{s.party}</div>}
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            {s.summary && <SparkleIcon />}
-                            <span className="text-xs text-muted">{s.speeches} sp.</span>
-                            <svg
-                              className="w-3.5 h-3.5 transition-transform"
-                              style={{
-                                color: "var(--color-muted)",
-                                transform:
-                                  expandedSpeaker === i ? "rotate(180deg)" : "rotate(0deg)",
-                                opacity: s.summary ? 1 : 0,
-                              }}
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              stroke="currentColor"
-                              strokeWidth={2}
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                d="M19 9l-7 7-7-7"
-                              />
-                            </svg>
-                          </div>
-                        </div>
-                        {expandedSpeaker === i && s.summary && (
-                          <div
-                            className="ml-10 mb-2 p-3 rounded-lg text-xs"
-                            style={{
-                              backgroundColor: "var(--color-surface)",
-                              color: "var(--color-muted)",
-                            }}
-                          >
-                            <MarkdownContent content={s.summary} />
-                            <ModelBadge model={s.summaryModel} />
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                    {shownCount < selected.speakers.length && (
-                      <button
-                        onClick={() => setShownCount((c) => c + BATCH)}
-                        className="text-xs w-full py-1.5 rounded border border-border bg-surface text-muted transition-colors hover:text-accent"
-                      >
-                        + {Math.min(BATCH, selected.speakers.length - shownCount)} more contributors
-                      </button>
+                  <div className="flex shrink-0 gap-2">
+                    {transcriptUrl && (
+                      <ButtonLink to={transcriptUrl} variant="filled" size="sm">
+                        Jump to debate
+                      </ButtonLink>
                     )}
+                    <Button size="sm" onClick={close}>
+                      Close
+                    </Button>
                   </div>
                 </div>
-              </div>
-            </div>
-          )}
 
-          {/* Journey list fallback */}
-          <div className="mt-8">
-            <div className="text-xs font-medium uppercase tracking-widest mb-4 text-muted">
-              Full journey: {plural(journey.length, "session", "sessions")}
-            </div>
-            <div className="divide-y divide-border">
-              {journey.map((j) => (
-                <div key={j.id} className="py-3 flex items-center gap-4">
-                  <span
-                    className="text-xs font-medium w-32 shrink-0"
-                    style={{ color: STAGE_COLORS[j.stage ?? ""] ?? "var(--color-muted)" }}
-                  >
-                    {j.stage ?? "Debate"}
-                  </span>
-                  <span className="text-sm">{formatDate(j.date)}</span>
-                  <span className="text-sm text-muted">{j.house}</span>
-                  <span className="text-xs ml-auto text-muted">{j.speechCount} speeches</span>
+                <div className="mt-6">
+                  <Eyebrow>Debate summary</Eyebrow>
+                  {selected.nodeSummary ? (
+                    <>
+                      <MarkdownContent
+                        content={selected.nodeSummary}
+                        className="max-w-4xl text-sm"
+                      />
+                      <ModelBadge model={selected.nodeSummaryModel} />
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted">No summary yet for this debate.</p>
+                  )}
                 </div>
-              ))}
+
+                <div className="mt-6">
+                  <Eyebrow>Who spoke</Eyebrow>
+                  <ul className="flex flex-col gap-2">
+                    {selected.speakers.slice(0, shownCount).map((s: BillJourneySpeaker, i) => (
+                      <Contributor
+                        key={i}
+                        speaker={s}
+                        open={expandedSpeaker === i}
+                        onToggle={() => setExpandedSpeaker(expandedSpeaker === i ? null : i)}
+                      />
+                    ))}
+                  </ul>
+                  {shownCount < selected.speakers.length && (
+                    <Button
+                      size="sm"
+                      fullWidth
+                      className="mt-4"
+                      onClick={() => setShownCount((c) => c + BATCH)}
+                    >
+                      Show {Math.min(BATCH, selected.speakers.length - shownCount)} more
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="mt-6">
+              <Eyebrow>Every sitting that debated it: {formatCount(journey.length)}</Eyebrow>
+              <ul className="divide-y divide-border">
+                {journey.map((j) => (
+                  <li key={j.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
+                    <span className="w-32 shrink-0 text-xs font-medium text-secondary">
+                      {j.stage ?? "Debate"}
+                    </span>
+                    <span className="text-sm tabular-nums">{formatDate(j.date)}</span>
+                    <span className="text-sm text-muted">{j.house}</span>
+                    <span className="ml-auto text-xs tabular-nums text-muted">
+                      {plural(j.speechCount, "speech", "speeches")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </Section>
     </div>
+  );
+}
+
+/** Labels a group inside a section, 8px above its content. */
+function Eyebrow({ children }: { children: ReactNode }) {
+  return (
+    <div className="mb-2 text-xs font-medium uppercase tracking-widest text-muted">{children}</div>
+  );
+}
+
+/** One person who spoke in a debate, with a summary of what they said when there is one. */
+function Contributor({
+  speaker: s,
+  open,
+  onToggle,
+}: {
+  speaker: BillJourneySpeaker;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <li>
+      <div className="flex items-center gap-3">
+        <MemberAvatar
+          name={s.name ?? "Unknown speaker"}
+          src={s.photo}
+          className="h-8 w-8 shrink-0 rounded-full border border-border object-cover"
+          fallbackClassName="font-serif text-xs"
+        />
+        <div className="min-w-0 flex-1">
+          {s.memberId ? (
+            <Link
+              to={`/members/${s.memberId}`}
+              className="text-sm font-medium text-accent hover:underline"
+            >
+              {s.name}
+            </Link>
+          ) : (
+            <span className="text-sm font-medium">{s.name}</span>
+          )}
+          <div className="text-xs text-muted">
+            {s.party && `${s.party} · `}
+            <span className="tabular-nums">{plural(s.speeches, "speech", "speeches")}</span>
+          </div>
+        </div>
+        {s.summary && (
+          <Button variant="text" size="sm" aria-expanded={open} onClick={onToggle}>
+            {open ? "Hide" : "What they said"}
+          </Button>
+        )}
+      </div>
+      {open && s.summary && (
+        <div className="mt-2 mb-4 pl-11">
+          <MarkdownContent content={s.summary} className="max-w-4xl text-sm" />
+          <ModelBadge model={s.summaryModel} />
+        </div>
+      )}
+    </li>
   );
 }
