@@ -15,7 +15,7 @@ app/
   routes.ts           Flat route config (routes are NOT file-conventions)
   routes/             One file per route: home, members, bills, topics, sittings, search, about
   components/         App chrome and domain components (MemberAvatar, ModelBadge, Nav, SittingVideoPlayer...)
-  components/ui/      Generic, data-agnostic primitives (Button, FilterSheet, InfoTooltip, MarkdownContent, Pagination, StatTile)
+  components/ui/      Generic, data-agnostic primitives (Button, FilterSheet, InfoTooltip, MarkdownContent, Pagination, Section, StatTile, Stepper)
   lib/server/         Server-only code (every file is *.server.ts): db, request context, Redis cache, breadcrumbs
   lib/server/queries/*.server.ts   All database access, one module per domain
   lib/format.ts       Dates, counts and plurals, formatted the same on server and client (en-KE, Nairobi time)
@@ -67,7 +67,7 @@ CI (`.github/workflows/ci.yml`) runs lint, format, and build on PRs into main. C
 
 Tokens are CSS custom properties on `@theme static` in `app.css`, so every colour is also a Tailwind utility: `text-muted`, `bg-surface`, `border-border`, `text-accent`, `bg-accent-subtle`, and so on.
 
-- **bg** is the page, **surface** is a raised card or inset, **border** is a hairline, **muted** is secondary text, **accent** (the parliamentary red) is the single interactive brand colour, **secondary** (the gold family, darkened for contrast) marks bills, the Senate, and a member's facts (the Profile summary frame).
+- **bg** is the page, **surface** is a raised card or inset, **border** is a hairline, **muted** is secondary text, **accent** (the parliamentary red) is the single interactive brand colour, **secondary** (the gold family, darkened for contrast) marks bills, the Senate, and a member's facts (the Profile summary frame), **green** is the Woman Rep seat, and done or good in the Stepper.
 - Prefer the semantic utilities (`text-muted`) over raw values, and the derived roles (`bg-accent-subtle`) over mixing your own opacities. They follow light/dark automatically.
 - The `.dark` override swaps the palette; the toggle lives in the Nav (`ThemeToggle`, bootstrapped in `root.tsx` via `lib/theme.ts`). Components never know the theme; they only use roles.
 - Focus is global: `:focus-visible` uses the accent ring. Never remove it; do not build per-component focus styles.
@@ -100,6 +100,8 @@ A frame is a filled box that sets a group apart: `rounded` (4px), `p-4`, a fill 
 
 - **`Button` is the one way to render an action**: `variant="filled"` for the single primary action per group, `"outlined"` for secondary actions and external links, `"text"` for quiet inline actions. Sizes: `sm` (28px) on detail pages and dense rows, `md` (32px) on toolbars. For navigation that should look like a button use `ButtonLink`; for an external `<a>` styled as a button, `buttonClasses({ variant, size })`. Never hand-roll padding/border/hover styles for something Button already covers.
 - Pages sit in `page-frame` and a `max-w-4xl` column for reading layouts; grids (`sm:grid-cols-2`, `lg:` breakpoints) for cards and stats. Mobile-first: the home page is deliberately phone-first, one section per row; keep that bias.
+- **`Section`** is a titled part of a page: it sets the heading, the 48px above it and the gaps inside. Use it instead of writing those classes by hand.
+- **`Stepper`** shows where something has got to in a process. It comes from the Msingi design system: only its `colours` differ here. Bills use it through `BillStepper`, which builds the steps from the tracker's `stage_history`.
 - **`ModelBadge`** marks AI-generated content with the model that produced it. Anything rendering a `generated_summary` or `summary_model` value carries one.
 - **Custom hooks live in `app/lib/hooks/`**, one hook per file, named after it in kebab case (`useScrollLock` in `use-scroll-lock.ts`). Never define a reusable hook inside a component or another lib module; if a component needs a new hook, add a file there. Every dialog calls `useScrollLock` so the page behind it cannot scroll.
 - **`MemberAvatar`** is the only avatar renderer: it takes `name` and optional `src` and falls back to a serif initial; never write your own fallback.

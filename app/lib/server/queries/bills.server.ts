@@ -79,8 +79,9 @@ export async function listBills({
           ? db`ORDER BY b.name`
           : db`ORDER BY max(bm.date) DESC NULLS LAST, b.name`;
   return db`
-    SELECT b.id, b.name, b.bill_number, b.year, b.sponsor,
-           b.stage, b.stage_kind, b.stage_date,
+    SELECT b.id, b.name, b.bill_number, b.year, b.house, b.sponsor,
+           b.stage, b.stage_kind, b.stage_date, b.stage_history,
+           b.document_url, b.document_kind,
            count(DISTINCT bm.sitting_id)::int              AS sittings,
            sum(bm.speech_count)::int                       AS speeches,
            max(bm.date)                                    AS last_activity,

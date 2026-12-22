@@ -1,7 +1,9 @@
 import { Link } from "react-router";
 
-import { BillStageBadge } from "~/components/BillStageBadge";
+import { BillStepper } from "~/components/BillStepper";
+import { EmailViewsLink } from "~/components/EmailViewsLink";
 import { HouseFilter } from "~/components/HouseFilter";
+import { MovedBy } from "~/components/MovedBy";
 import { ParliamentInfo } from "~/components/ParliamentInfo";
 import { ButtonLink } from "~/components/ui/Button";
 import { Pagination } from "~/components/ui/Pagination";
@@ -11,11 +13,13 @@ import {
   type BillStageKind,
   isBillStageKind,
 } from "~/lib/bill-stage";
+import { billViewsEmail } from "~/lib/bill-views";
 import { formatCount } from "~/lib/format";
 import { type House, parseHouse } from "~/lib/house";
 import { fromParam } from "~/lib/navigation";
 import { listPage, pageParam } from "~/lib/route-params";
 import {
+  type Bill,
   type BillSort,
   countBills,
   countBillsByStage,
@@ -176,48 +180,39 @@ export default function BillsIndex({ loaderData }: Route.ComponentProps) {
           const stages: string[] = (b.stages ?? [])
             .filter(Boolean)
             .sort((a: string, z: string) => STAGES_ORDER.indexOf(a) - STAGES_ORDER.indexOf(z));
+          // The number usually ends in the year already ("Bill No. 42 of 2026")
+          const year = b.year && !b.billNumber?.includes(String(b.year)) ? b.year : null;
+          const views = billViewsEmail(b as Bill);
           return (
-            <Link
-              key={b.id}
-              to={`/bills/${b.id}${fromParam("/bills", searchStr)}`}
-              className="flex items-start gap-4 py-5 group"
-            >
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium group-hover:underline leading-snug text-accent">
-                  {b.name}
-                </div>
-                <div className="text-xs mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
-                  {b.billNumber && <span>{b.billNumber}</span>}
-                  {b.year && (
-                    <>
-                      <span>·</span>
-                      <span>{b.year}</span>
-                    </>
-                  )}
-                  {b.sponsor && (
-                    <>
-                      <span>·</span>
-                      <span className="truncate max-w-xs">{b.sponsor}</span>
-                    </>
-                  )}
-                </div>
-                {(b.stageKind || stages.length > 0) && (
-                  <div className="flex flex-wrap items-center gap-1 mt-2">
-                    {b.stageKind && (
-                      <BillStageBadge kind={b.stageKind} stage={b.stage} date={b.stageDate} />
+            <div key={b.id} className="group relative flex items-start gap-4 py-4">
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                <div>
+                  {/* after:inset-0 makes the whole row open the bill */}
+                  <Link
+                    to={`/bills/${b.id}${fromParam("/bills", searchStr)}`}
+                    className="block text-sm font-medium leading-snug text-accent after:absolute after:inset-0 group-hover:underline"
+                  >
+                    {b.name}
+                  </Link>
+                  <div className="mt-1 flex flex-col gap-1 text-xs text-muted">
+                    {(b.billNumber || year) && (
+                      <span>{[b.billNumber, year].filter(Boolean).join(" · ")}</span>
                     )}
-                    {stages.map((s) => (
-                      <span
-                        key={s}
-                        className="text-xs px-1.5 py-0.5 rounded-control bg-surface border border-border text-muted"
-                      >
-                        {s}
-                      </span>
-                    ))}
+                    {b.sponsor && <MovedBy name={b.sponsor} />}
+                  </div>
+                </div>
+                <BillStepper bill={b as Bill} variant="row" />
+                {/* Not in the tracker: the debates are all we know of where it got to */}
+                {!b.stage && stages.length > 0 && (
+                  <p className="text-xs text-muted">Debated at: {stages.join(", ")}</p>
+                )}
+                {views && (
+                  <div className="relative z-10">
+                    <EmailViewsLink views={views} />
                   </div>
                 )}
               </div>
-              <div className="shrink-0 text-right min-w-[60px]">
+              <div className="shrink-0 text-right min-w-16">
                 {sort === "most-speeches" ? (
                   <>
                     <div className="text-sm font-semibold">{formatCount(b.speeches ?? 0)}</div>
@@ -230,7 +225,7 @@ export default function BillsIndex({ loaderData }: Route.ComponentProps) {
                   </>
                 )}
               </div>
-            </Link>
+            </div>
           );
         })}
       </div>

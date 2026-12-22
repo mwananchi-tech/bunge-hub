@@ -153,7 +153,9 @@ export default function TopicDetail({ loaderData }: Route.ComponentProps) {
           )}
         </div>
 
-        <NewsCoverage stories={news} />
+        <div className="mb-12 empty:hidden">
+          <NewsCoverage stories={news} />
+        </div>
 
         {/* Speakers — lightweight list, no contribution text */}
         <div className="text-xs font-medium uppercase tracking-widest mb-4 text-muted">

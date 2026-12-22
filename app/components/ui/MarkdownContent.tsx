@@ -13,7 +13,7 @@ interface Props {
  */
 export function MarkdownContent({ content, className = "" }: Props) {
   return (
-    <div className={`prose-sm leading-relaxed ${className}`} style={{ color: "var(--color-text)" }}>
+    <div className={`leading-relaxed text-text ${className}`}>
       <Markdown
         components={{
           p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
